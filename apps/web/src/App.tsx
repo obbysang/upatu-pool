@@ -204,13 +204,13 @@ export default function App() {
       {/* ================= Reference section: navbar + hero + drawer ================= */}
       <section id="top" className="pb-20">
         <nav className="flex justify-between items-center py-8 px-4 xl:px-10">
-          <a className="text-lg font-semibold text-red-500" href="#top">
-            Upatu Pool
+          <a className="text-lg font-semibold" href="#top">
+            <img className="h-7" src="/zeus-assets/logo/logo-upatu-red.svg" alt="Upatu Pool" width="auto" />
           </a>
           <div className="lg:hidden">
             <button
               onClick={() => setMobileNavOpen(!mobileNavOpen)}
-              className="flex items-center p-3 hover:bg-gray-50 rounded transition duration-200"
+              className="flex items-center p-3 hover:bg-gray-50 rounded"
               aria-label="Open navigation menu"
               aria-expanded={mobileNavOpen}
             >
@@ -260,9 +260,9 @@ export default function App() {
                 </a>
               </div>
             </div>
-            <div className="relative w-full md:w-1/2 px-4">
-              {/* Decorative dot slots from the reference — no equivalent assets, left empty per spec §4 */}
-              <div className="hidden lg:block lg:absolute top-0 right-0 z-10 lg:mt-28" aria-hidden="true" />
+            <div className="relative w-full md:w-1/2 px-4 pb-28">
+              <img className="hidden lg:block lg:absolute top-0 right-0 z-10 lg:mt-28" src="/zeus-assets/icons/dots/yellow-dot-right-shield.svg" alt="" />
+              <div className="relative">
               {heroCircle ? (
                 <Card>
                   <div className="flex items-center justify-between">
@@ -312,7 +312,8 @@ export default function App() {
                   <p className="mt-1 text-sm text-gray-500">Create the first one below.</p>
                 </Card>
               )}
-              <div className="hidden lg:block lg:absolute bottom-0 lg:left-0 lg:ml-6 lg:mb-20" aria-hidden="true" />
+              </div>
+              <img className="hidden lg:block lg:absolute bottom-0 lg:left-0 lg:ml-6 lg:mb-20" src="/zeus-assets/icons/dots/blue-dot-left-bars.svg" alt="" />
             </div>
           </div>
 
@@ -343,8 +344,8 @@ export default function App() {
           <div onClick={() => setMobileNavOpen(false)} className="fixed inset-0 bg-gray-800 opacity-25" />
           <nav className="relative flex flex-col py-6 px-6 w-full h-full bg-white border-r overflow-y-auto" aria-label="Mobile">
             <div className="flex items-center mb-8">
-              <a className="mr-auto text-lg font-semibold leading-none text-red-500" href="#top" onClick={() => setMobileNavOpen(false)}>
-                Upatu Pool
+              <a className="mr-auto text-lg font-semibold leading-none" href="#top" onClick={() => setMobileNavOpen(false)}>
+                <img className="h-7" src="/zeus-assets/logo/logo-upatu-red.svg" alt="Upatu Pool" width="auto" />
               </a>
               <button onClick={() => setMobileNavOpen(false)} aria-label="Close navigation menu">
                 <svg className="h-6 w-6 text-gray-500 cursor-pointer hover:text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">

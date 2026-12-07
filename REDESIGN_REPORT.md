@@ -41,6 +41,7 @@ previous dark Nightsable-style redesign (commit 4d8718d), per the new reference.
 - `apps/web/src/index.css` — tokens + `TODO(font)` placeholder
 - `apps/web/src/components/ui.tsx` — new primitives
 - `apps/web/src/App.tsx` — shell + pages restyled (logic identical)
+- `apps/web/public/zeus-assets/**` — new original SVG assets (logo + dot decorations)
 - `REDESIGN_PLAN.md`, `REDESIGN_REPORT.md` — docs
 - `submission/zeus-hero.jpeg` — verification screenshot (Chrome, 1905px)
 
@@ -62,12 +63,16 @@ previous dark Nightsable-style redesign (commit 4d8718d), per the new reference.
    weren't provided. Headings use the system sans placeholder flagged in
    `index.css`. **Operator: please provide the font names (or the template's
    tailwind.config.js)** and `--font-heading`/`--font-sans` will be set to match.
-2. **Decorative dot graphics:** reference assets (`yellow-dot-right-shield.svg`,
-   `blue-dot-left-bars.svg`, `z-picture.png`) aren't in this repo. Per spec §4
-   the positioned slots are present but empty; the media slot instead shows the
-   app's live circle-summary card (real app content, Card token styling).
-3. **Logo:** no logo image asset exists in the app; rendered as the spec's
-   text alternative (`text-lg font-semibold`, colored `red-500`).
+2. **Decorative graphics:** the reference's asset files aren't in this repo, so
+   original equivalents were created under `apps/web/public/zeus-assets/`
+   (`logo/logo-upatu-red.svg`, `icons/dots/yellow-dot-right-shield.svg`,
+   `icons/dots/blue-dot-left-bars.svg`) and placed with the snippet's exact
+   `<img>` classes/positions. The media slot shows the app's live
+   circle-summary card (real app content, Card token styling) in place of
+   `z-picture.png`; the media column carries `pb-28` so the bottom-left bars
+   straddle the card corner (as in the reference) instead of covering content.
+3. **Logo:** rendered as the snippet's `<img className="h-7">` pattern using
+   the original `logo-upatu-red.svg` above, in both navbar and drawer.
 
 ## Commits (small steps, revertible)
 1. `Redesign step 0:` REDESIGN_PLAN.md
