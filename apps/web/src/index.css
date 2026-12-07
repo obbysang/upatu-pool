@@ -9,6 +9,8 @@
   --color-n3-grey: #74716c;
   --color-n3-line: #d9d6d0;
   --color-n3-accent: #ff7a2f;
+  /* Closest AA-passing shade of the accent for small text on paper (hero keeps #ff7a2f). */
+  --color-n3-accent-dark: #b44a12;
   --font-n3-sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
   /* Transitional (Zeus pass) — removed when App.tsx is migrated in Phase 4. */
   --font-heading: ui-sans-system, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
