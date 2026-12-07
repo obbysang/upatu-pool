@@ -19,7 +19,7 @@ import (
 // table-driven tests (p/rosca/rosca_test.gno), and the realm tests below pin
 // the state predicates those guards rely on plus every happy path.
 
-const pkgPath = "gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu"
+const pkgPath = "gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2"
 
 func fundRealm(cur realm) {
 	testing.IssueCoins(chain.PackageAddress(pkgPath), chain.NewCoins(chain.NewCoin("ugnot", 50000000)))
@@ -58,6 +58,12 @@ func TestFullLifecycleWithDeposits(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(alice))
 	send(1000000)
 	Contribute(cross(cur), id, 1000000)
+	if m := GetCircleMembers(id); !strings.Contains(m, alice.String()) || !strings.Contains(m, bob.String()) {
+		t.Fatalf("members view wrong: %s", m)
+	}
+	if flags := GetCircleContributed(id); flags != "1,0" {
+		t.Fatalf("contributed flags wrong: %s", flags)
+	}
 	// Payout guard predicate: not all paid yet, so Payout would panic here.
 	if rosca.AllPaid([]bool{true, false}) {
 		t.Fatal("guard predicate broken: bob has not paid")

@@ -430,6 +430,30 @@ func GetCircleSummary(circleID int) string {
 	return strings.Join(parts, "|")
 }
 
+// GetCircleMembers returns comma-separated member addresses in payout (join) order.
+func GetCircleMembers(circleID int) string {
+	c := getCircle(circleID)
+	parts := make([]string, len(c.members))
+	for i, m := range c.members {
+		parts[i] = m.String()
+	}
+	return strings.Join(parts, ",")
+}
+
+// GetCircleContributed returns comma-separated 1/0 flags parallel to GetCircleMembers.
+func GetCircleContributed(circleID int) string {
+	c := getCircle(circleID)
+	parts := make([]string, len(c.contributed))
+	for i, paid := range c.contributed {
+		if paid {
+			parts[i] = "1"
+		} else {
+			parts[i] = "0"
+		}
+	}
+	return strings.Join(parts, ",")
+}
+
 // GetReputation returns a portable savings reputation for an address across
 // all circles in this realm: address|paidOnTime|defaults|completed
 func GetReputation(addrStr string) string {

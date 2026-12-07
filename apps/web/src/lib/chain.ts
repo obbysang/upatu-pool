@@ -3,7 +3,7 @@
 
 export const DEFAULT_RPC = 'https://rpc.latest.testnets.gno.land:443';
 export const DEFAULT_REALM_PATH =
-  'gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu';
+  'gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2';
 
 export function rpcUrl(): string {
   return import.meta.env.VITE_GNO_RPC || DEFAULT_RPC;
