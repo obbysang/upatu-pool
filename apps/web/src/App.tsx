@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, FilePen, ShieldCheck, Users } from 'lucide-react';
-import CoreHero, { SyntraMark } from '@/components/ui/syntra-hero';
+import CoreHero from '@/components/ui/syntra-hero';
+import { SyntraMark } from '@/components/ui/syntra/navbar';
 import { Eyebrow, FlipButton, GlassCard, Reveal, Section, SectionHeading } from '@/components/ui/primitives';
 import {
   PERSONAS,

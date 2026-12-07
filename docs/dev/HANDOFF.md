@@ -1,5 +1,16 @@
 # Handoff — what Obed must do (in order, with times)
 
+## ⚠️ LICENSE BLOCKER (P0-3) — resolve before the repo goes public
+The Syntra hero's geometry/CSS were copied verbatim from motionuikit (operator-supplied).
+License research (2026-12-07): no public license found — GitHub search finds only an
+unrelated copy with `license: null`; motionuikit.com is unreachable. **Do not push this
+repo public until you confirm the source license** (purchase receipt / terms from where
+you obtained the component). If it doesn't permit redistribution, the hero must be
+reworked into our own design first (the extracted primitives in
+`src/components/ui/primitives.tsx` and the page sections are ours; only
+`src/components/ui/syntra-hero.tsx` + `src/components/ui/syntra/*` are copied).
+Reply with the license terms or the source URL and this block comes off.
+
 Only humans-only steps remain. Everything else is built, tested and documented.
 
 ## 1. Create your own key and fund it at the faucet (~5 min, needs you for the CAPTCHA)

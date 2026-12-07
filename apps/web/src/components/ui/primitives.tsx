@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
-import { FlipLabel } from '@/components/ui/syntra-hero';
+import { FlipLabel } from '@/components/ui/syntra/hero-copy';
 
 /**
  * Shared landing primitives extracted from the Syntra hero (Phase 3).
