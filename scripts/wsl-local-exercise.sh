@@ -4,7 +4,7 @@ export PATH="$HOME/.gno/bin:$PATH"
 export GNOROOT="$HOME/gno181"
 PKG="gno.land/r/g1j47f345e824pd9w2veqnlfx45p37lqw2ln893z/upatu"
 REMOTE="tcp://127.0.0.1:26657"
-PW() { printf '***REDACTED-DEV-PASSWORD***\n***REDACTED-DEV-PASSWORD***\n'; }
+PW() { printf '%s\n%s\n' "${UPATU_TESTNET_PW:?set UPATU_TESTNET_PW first}" "${UPATU_TESTNET_PW:?}"; }
 
 echo "=== CreateCircle ==="
 PW | gnokey maketx call -pkgpath "$PKG" -func CreateCircle \

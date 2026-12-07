@@ -68,17 +68,75 @@ Windows via WSL): `wsl -d Ubuntu -- bash /mnt/c/Users/Dravel/Music/upatu-pool/sc
 — adjust the path to your clone. The helper scripts in `scripts/wsl-*.sh` document every
 WSL workaround used during development (including the release-binary `GNOROOT` quirk).
 
-## Deploying to the Onyx testnet
+## Deploying to the Onyx testnet (chain-id `onyx-1`)
 
-1. Create/select a key and fund it with test ugnot from https://faucet.gno.land
-   (the build key is `g1j47f345e824pd9w2veqnlfx45p37lqw2ln893z`; if you use your own key,
-   update `module` in `realm/gnomod.toml` to `gno.land/r/<your-addr>/upatu` first).
-2. Run `scripts/deploy.ps1` (Windows, via WSL) or `bash scripts/deploy.sh`.
-3. The realm appears at `https://latest.testnets.gno.land/r/<addr>/upatu`; call it with
-   `gnokey maketx call -pkgpath … -func CreateCircle -args …` or via Adena on the gnoweb
-   Actions tab. `Contribute` calls must attach `-send <amount>ugnot`.
+Current testnet facts (docs.gno.land/resources/gnoland-networks): Onyx, chain-id
+`onyx-1`, RPC `https://rpc.latest.testnets.gno.land:443`, gnoweb
+`https://latest.testnets.gno.land` (canonical host `onyx.testnets.gno.land`), faucet
+https://faucet.gno.land.
+
+1. Install the toolchain (Linux/macOS or WSL Ubuntu on Windows):
+   `curl -fsSL https://raw.githubusercontent.com/gnolang/gno/master/misc/install.sh | sh`
+   then `export PATH="$HOME/.gno/bin:$PATH"`.
+2. Create **your own** key — never commit its mnemonic or password:
+   `gnokey add <keyname>` (save the 24-word mnemonic yourself, offline).
+   Fund it at https://faucet.gno.land (paste the `g1…` address from `gnokey list`).
+   You need ≥ 2 GNOT (2,000,000 ugnot): the ~10 KB package locks ~100 ugnot/byte of
+   storage deposit at deploy, plus gas for the smoke-test calls below.
+3. Point the module at your address: set `module` in `realm/gnomod.toml` to
+   `gno.land/r/<your-addr>/upatu` (and update `DEFAULT_REALM_PATH` in
+   `apps/web/src/lib/chain.ts` to match).
+4. Deploy (or run `scripts/deploy.ps1` / `bash scripts/deploy.sh`, which do the same):
+
+   ```bash
+   cd realm
+   gnokey maketx addpkg \
+     -pkgpath "gno.land/r/<your-addr>/upatu" \
+     -pkgdir . \
+     -gas-fee 5000ugnot -gas-wanted 5000000 \
+     -chainid onyx-1 -remote https://rpc.latest.testnets.gno.land:443 \
+     <keyname>
+   ```
+
+5. Verify and call it (wait a few seconds after `addpkg` for the package to enable):
+
+   ```bash
+   PKG="gno.land/r/<your-addr>/upatu"
+   RPC="-remote https://rpc.latest.testnets.gno.land:443"
+
+   # Read state (gnoweb page is https://latest.testnets.gno.land/r/<your-addr>/upatu)
+   gnokey query vm/qrender -data "$PKG:" $RPC
+
+   # Create a circle: name, contribution in ugnot, max members
+   gnokey maketx call -pkgpath "$PKG" -func CreateCircle \
+     -args "Nakuru Market Women 03" -args 1000000 -args 6 \
+     -gas-fee 5000ugnot -gas-wanted 5000000 -chainid onyx-1 $RPC <keyname>
+
+   # Join circle #1 (second member)
+   gnokey maketx call -pkgpath "$PKG" -func JoinCircle -args 1 \
+     -gas-fee 5000ugnot -gas-wanted 5000000 -chainid onyx-1 $RPC <keyname2>
+
+   # Contribute circle #1's share — must attach exactly the contribution
+   gnokey maketx call -pkgpath "$PKG" -func Contribute \
+     -args 1 -args 1000000 -send 1000000ugnot \
+     -gas-fee 5000ugnot -gas-wanted 5000000 -chainid onyx-1 $RPC <keyname>
+
+   # Payout circle #1 (only works once every member has contributed)
+   gnokey maketx call -pkgpath "$PKG" -func Payout -args 1 \
+     -gas-fee 5000ugnot -gas-wanted 5000000 -chainid onyx-1 $RPC <keyname>
+
+   # Machine-readable view for tools/indexers
+   gnokey query vm/qeval -data "$PKG.GetCircleSummary(1)" $RPC
+   ```
+
+   The same calls are available via Adena on the realm page's **Actions** tab.
 
 ## Architecture
+
+**On-chain (source of truth):** the Gno realm — circle state, ugnot balances in the realm
+account, queue logic, events. **Off-chain:** the browser demo mirror (labelled local
+ledger, holds no funds and signs nothing), the read-only RPC panel, and the Python
+indexer. Nothing off-chain can move money or rewrite circle state.
 
 ```mermaid
 flowchart LR
@@ -113,5 +171,9 @@ flowchart LR
 
 Built by **Obed Kimeli Sang** (Lead Software Engineer, Nairobi) with autonomous-agent
 assistance; all design decisions are logged in `DECISIONS.md`. Gno stdlib patterns follow
-the official docs (minisocial tutorial, stdlib reference). MIT-licensed dependencies only
-(React, Vite, Tailwind CSS).
+the official docs (minisocial tutorial, stdlib reference). Third-party dependencies are
+MIT-licensed (React, Vite, Tailwind CSS).
+
+## License
+
+MIT — see `LICENSE`.

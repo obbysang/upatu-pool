@@ -2,17 +2,27 @@
 
 Only humans-only steps remain. Everything else is built, tested and documented.
 
-## 1. Fund the testnet key at the faucet (~3 min, needs you for the CAPTCHA)
-- Address: `g1j47f345e824pd9w2veqnlfx45p37lqw2ln893z`
-- Go to https://faucet.gno.land → pick Onyx/latest testnet → paste the address → solve the reCAPTCHA → request.
-- Save the mnemonic shown when the key was created this session (it was printed in the build transcript: 24 words starting "***REDACTED***…"). The key lives in WSL Ubuntu at `~/.config/gno` (key name `upatu`, password used in-session: `***REDACTED-DEV-PASSWORD***` — rotate/move to your own wallet if you prefer, and update `realm/gnomod.toml` + the default in `apps/web/src/lib/chain.ts` if you deploy under a different address).
+## 1. Create your own key and fund it at the faucet (~5 min, needs you for the CAPTCHA)
+> Security note (from the gatekeeper audit, SUBMISSION_CHECK.md): an early build key's
+> password was committed to this repo's history in dev scripts. That key is testnet-only
+> and unfunded — **abandon it; do not fund it.** Create a fresh key that only you control:
+- In WSL Ubuntu: `gnokey add <your-key-name>` — it prints a 24-word mnemonic; save it
+  offline yourself. Never paste the mnemonic or password into chat, code, or commits.
+- Go to https://faucet.gno.land → pick Onyx/latest testnet → paste your `g1…` address
+  (from `gnokey list`) → solve the reCAPTCHA → request. You need ≥ 2 GNOT (2,000,000 ugnot).
+- Point the realm at your address: set `module` in `realm/gnomod.toml` to
+  `gno.land/r/<your-addr>/upatu`, and update `DEFAULT_REALM_PATH` in
+  `apps/web/src/lib/chain.ts` (plus the links in README.md / submission form) to match.
 
 ## 2. Deploy the realm (~5 min)
 ```powershell
+$env:GNO_KEY_NAME = "<your-key-name>"   # if not using the default key name "upatu"
 powershell -File scripts\deploy.ps1
 ```
-(WSL Ubuntu + gno toolchain are already installed on this machine; the script uses them.)
-Verify: open https://latest.testnets.gno.land/r/g1j47f345e824pd9w2veqnlfx45p37lqw2ln893z/upatu
+(WSL Ubuntu + gno toolchain are already installed on this machine; the script uses them.
+Or run the literal `gnokey maketx addpkg` command in README.md "Deploying".)
+Verify: open https://latest.testnets.gno.land/r/<your-addr>/upatu (canonical host:
+https://onyx.testnets.gno.land/r/<your-addr>/upatu)
 Then smoke-test: `python tools/indexer.py` should now succeed and print the Render() listing.
 Optional: with gnokey, CreateCircle → Contribute (with `-send 1000000ugnot`) → Payout on testnet.
 

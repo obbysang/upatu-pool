@@ -1,7 +1,10 @@
 #!/bin/bash
 # Creates a throwaway Onyx-TESTNET-only key in WSL (no real funds ever).
-# Run: wsl -d Ubuntu -- bash /mnt/c/Users/Dravel/Music/upatu-pool/scripts/wsl-key.sh
+# The password comes from YOUR shell env — never commit it:
+#   export UPATU_TESTNET_PW='your-chosen-password'
+#   wsl -d Ubuntu -- bash /mnt/c/Users/Dravel/Music/upatu-pool/scripts/wsl-key.sh
 export PATH="$HOME/.gno/bin:$PATH"
-printf '***REDACTED-DEV-PASSWORD***\n***REDACTED-DEV-PASSWORD***\n' | gnokey add upatu -insecure-password-stdin || true
+: "${UPATU_TESTNET_PW:?set UPATU_TESTNET_PW in your shell first (never commit it)}"
+printf '%s\n%s\n' "$UPATU_TESTNET_PW" "$UPATU_TESTNET_PW" | gnokey add upatu -insecure-password-stdin || true
 echo "--- keys ---"
 gnokey list
