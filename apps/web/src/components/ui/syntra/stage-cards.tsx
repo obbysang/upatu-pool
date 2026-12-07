@@ -11,22 +11,13 @@ import { cornerY, tipX } from './core'
 
 // ───── components/motionuikit/sections/syntra/stage-card-body.tsx ─────
 // Note: third-party brand logos are omitted — Upatu stages reference no external
-// apps (Phase 2 allows omission). AppLogos therefore renders nothing for empty apps.
+// apps (Phase 2 allows omission), so cards show number, icon, title and items only.
 
 const STAGE_ICONS = {
   sources: Cable,
   context: FilePen,
   automation: Workflow,
   outcomes: ChartNoAxesColumnIncreasing
-}
-
-type AppLogosProps = { stage: Stage; tiles: boolean; className?: string }
-
-// No third-party apps in the Upatu stages, so there are no brand marks to show.
-const AppLogos = ({ stage }: AppLogosProps) => {
-  if (stage.apps.length === 0) return null
-
-  return null
 }
 
 /**
@@ -70,10 +61,7 @@ const StageCardBody = ({ index }: { index: number }) => {
       )}
       <div className={cn('col-start-2 row-start-2 mt-[0.4em]', main && 'col-span-2')}>
         <p className='text-(color:--color-n3-grey) text-[0.88em] leading-[1.45]'>{stage.items.join(' · ')}</p>
-        {main && <AppLogos stage={stage} tiles className='mt-[0.75em] justify-end' />}
       </div>
-
-      {!main && <AppLogos stage={stage} tiles={false} className='col-start-3 row-span-2 row-start-1 self-center' />}
     </div>
   )
 }
@@ -191,7 +179,7 @@ const lineEnds = (plate: number, card: number, side: 'left' | 'right') => {
   return { plateX: plate + dir * 7, nodeX: card - dir * 10 }
 }
 
-// Card â†’ orange node â†’ hairline â†’ the corner of its plate. A bead runs the line while the stack is open.
+// Card → orange node → hairline → the corner of its plate. A bead runs the line while the stack is open.
 const SyntraStageConnector = ({
   plate,
   card,

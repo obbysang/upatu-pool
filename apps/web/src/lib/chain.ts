@@ -4,7 +4,7 @@
 // ever talks to the configured RPC / wallet.
 
 export const DEFAULT_RPC = 'https://rpc.latest.testnets.gno.land:443';
-export const DEFAULT_REALM_PATH = 'gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2';
+export const DEFAULT_REALM_PATH = 'gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v3';
 export const CHAIN_ID = 'onyx-1';
 
 export function rpcUrl(): string {

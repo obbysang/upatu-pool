@@ -328,9 +328,7 @@ import { MOTION } from './syntra/config'
 
 // ───── components/motionuikit/sections/syntra/index.tsx ─────
 // Onest at the weights the block uses: 400 for the headline, 500 for labels and buttons, 600 for card titles.
-// Loaded via Google Fonts <link> in index.html (Vite app; GOOGLE_FONTS_URL kept for reference).
-const GOOGLE_FONTS_URL = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&display=swap'
-void GOOGLE_FONTS_URL
+// Loaded via Google Fonts <link> in index.html (Vite app).
 
 const motionVars = {
   '--n3-float': MOTION.floatDistance,

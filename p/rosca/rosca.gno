@@ -20,8 +20,8 @@ func ValidateParams(name string, contribution int64, maxMembers int, deposit int
 	if contribution <= 0 {
 		return "upatu: contribution must be positive"
 	}
-	if maxMembers < 2 || maxMembers > 50 {
-		return "upatu: maxMembers must be between 2 and 50"
+	if maxMembers < 2 || maxMembers > 20 {
+		return "upatu: maxMembers must be between 2 and 20"
 	}
 	if deposit < 0 {
 		return "upatu: deposit cannot be negative"

@@ -5,7 +5,7 @@
 # Set UPATU_TESTNET_PW in your shell (never commit it) and UPATU_PKG if needed.
 export PATH="$HOME/.gno/bin:$PATH"
 export GNOROOT="${GNOROOT:-$HOME/gno181}"
-PKG="${UPATU_PKG:-gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2}"
+PKG="${UPATU_PKG:-gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v3}"
 REMOTE="tcp://127.0.0.1:26657"
 PW() { printf '%s\n%s\n' "${UPATU_TESTNET_PW:?set UPATU_TESTNET_PW first}" "${UPATU_TESTNET_PW:?}"; }
 call() { # key func send args...

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca"
+	"gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca/v2"
 	"gno.land/p/moul/txlink/v0"
 	"gno.land/p/nt/ufmt/v0"
 )
@@ -148,6 +148,14 @@ func renderCircle(id int) string {
 		out += ufmt.Sprintf("| %d | [%s](user/%s)%s | %s | %s |\n", i+1, m.String(), m.String(), marker, status, dep)
 	}
 	out += ufmt.Sprintf("\n_Round %d of %d — every member receives the pot once, in joining order._\n\n", c.round, len(c.members))
+
+	if len(c.activity) > 0 {
+		out += "## Recent activity\n\n"
+		for i := len(c.activity) - 1; i >= 0; i-- {
+			out += ufmt.Sprintf("- %s\n", c.activity[i])
+		}
+		out += "\n"
+	}
 
 	out += "## Actions\n\n"
 	switch c.state {

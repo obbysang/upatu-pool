@@ -166,7 +166,7 @@ export function createCircle(
   if (!name) throw new Error('Circle name is empty.');
   if (name.length > 64) throw new Error('Circle name too long (max 64).');
   if (input.contributionUgnot <= 0) throw new Error('Contribution must be positive.');
-  if (input.maxMembers < 2 || input.maxMembers > 50) throw new Error('Max members must be between 2 and 50.');
+  if (input.maxMembers < 2 || input.maxMembers > 20) throw new Error('Max members must be between 2 and 20.');
   if (input.depositUgnot < 0) throw new Error('Deposit cannot be negative.');
   if (input.roundDays < 1 || input.roundDays > 365) throw new Error('Round days must be between 1 and 365.');
   const circle: Circle = {

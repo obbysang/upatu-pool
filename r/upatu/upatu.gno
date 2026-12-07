@@ -9,7 +9,7 @@ import (
 	"chain/banker"
 	"chain/runtime/unsafe"
 
-	"gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca"
+	"gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca/v2"
 	"gno.land/p/nt/avl/v0"
 )
 
@@ -45,6 +45,7 @@ type Circle struct {
 	roundDeadline    int64  // unix seconds; 0 while forming
 	totalPaidOut     int64  // ugnot paid out across all rounds (incl. forfeits paid on)
 	state            int
+	activity         []string // recent events, oldest first, capped at 10 (rendered on the circle page)
 }
 
 // Rep is a portable per-address savings reputation, accumulated across every
@@ -74,6 +75,13 @@ func getCircle(circleID int) *Circle {
 		panic("upatu: circle not found")
 	}
 	return c
+}
+
+func addActivity(c *Circle, entry string) {
+	c.activity = append(c.activity, entry)
+	if len(c.activity) > 10 {
+		c.activity = c.activity[len(c.activity)-10:]
+	}
 }
 
 func memberIndex(c *Circle, who address) int {
@@ -145,6 +153,8 @@ func setRoundDeadline(c *Circle) {
 func activate(c *Circle) {
 	c.state = StateActive
 	setRoundDeadline(c)
+	addActivity(c, "circle started")
+
 	chain.Emit("CircleStarted",
 		"circleId", strconv.Itoa(c.id),
 		"members", strconv.Itoa(len(c.members)),
@@ -156,6 +166,7 @@ func activate(c *Circle) {
 // that were neither refunded nor forfeited go back to their owners.
 func completeCircle(cur realm, c *Circle) {
 	c.state = StateCompleted
+	addActivity(c, "circle completed")
 	for i, m := range c.members {
 		repBump(m, 0, 0, 1)
 		if c.deposit > 0 && c.depositPaid[i] && !c.depositForfeited[i] {
@@ -210,6 +221,7 @@ func CreateCircle(cur realm, name string, contribution int64, maxMembers int, de
 		round:            1,
 		state:            StateForming,
 	}
+	addActivity(c, who.String()+" created the circle")
 	circlesTree.Set(circleKey(c.id), c)
 	chain.Emit("CircleCreated",
 		"circleId", strconv.Itoa(c.id),
@@ -242,6 +254,7 @@ func JoinCircle(cur realm, circleID int) {
 	c.contributed = append(c.contributed, false)
 	c.depositPaid = append(c.depositPaid, true)
 	c.depositForfeited = append(c.depositForfeited, false)
+	addActivity(c, who.String()+" joined")
 	chain.Emit("MemberJoined",
 		"circleId", strconv.Itoa(circleID),
 		"member", who.String(),
@@ -279,6 +292,7 @@ func CancelCircle(cur realm, circleID int) {
 		panic("upatu: only a forming circle can be cancelled")
 	}
 	c.state = StateCancelled
+	addActivity(c, who.String()+" cancelled the circle")
 	for i, m := range c.members {
 		if c.deposit > 0 && c.depositPaid[i] {
 			payFromRealm(cur, m, c.deposit)
@@ -315,6 +329,7 @@ func Contribute(cur realm, circleID int, amount int64) {
 	if nowUnix() <= c.roundDeadline {
 		repBump(who, 1, 0, 0)
 	}
+	addActivity(c, who.String()+" contributed")
 	chain.Emit("Contribution",
 		"circleId", strconv.Itoa(circleID),
 		"member", who.String(),
@@ -338,6 +353,7 @@ func Payout(cur realm, circleID int) {
 	pot := c.roundPot
 	payFromRealm(cur, recipient, pot)
 	c.totalPaidOut += pot
+	addActivity(c, recipient.String()+" received the pot")
 	chain.Emit("Payout",
 		"circleId", strconv.Itoa(circleID),
 		"recipient", recipient.String(),
@@ -377,6 +393,7 @@ func CloseRound(cur realm, circleID int) {
 	amount := c.roundPot + forfeitTotal
 	payFromRealm(cur, recipient, amount)
 	c.totalPaidOut += amount
+	addActivity(c, "round closed with "+strconv.Itoa(defaults)+" default(s)")
 	chain.Emit("RoundClosed",
 		"circleId", strconv.Itoa(circleID),
 		"recipient", recipient.String(),
@@ -452,6 +469,96 @@ func GetCircleContributed(circleID int) string {
 		}
 	}
 	return strings.Join(parts, ",")
+}
+
+func jsonEscape(s string) string {
+	s = strings.ReplaceAll(s, "\\", "\\\\")
+	s = strings.ReplaceAll(s, "\"", "\\\"")
+	s = strings.ReplaceAll(s, "\n", "\\n")
+	return s
+}
+
+func circleJSON(c *Circle) string {
+	members := make([]string, len(c.members))
+	flags := make([]string, len(c.contributed))
+	for i, m := range c.members {
+		members[i] = "\"" + m.String() + "\""
+	}
+	for i, paid := range c.contributed {
+		if paid {
+			flags[i] = "true"
+		} else {
+			flags[i] = "false"
+		}
+	}
+	next := ""
+	if len(c.members) > 0 && c.state == StateActive {
+		next = c.members[rosca.NextRecipient(c.payoutIndex, len(c.members))].String()
+	}
+	return "{\"id\":" + strconv.Itoa(c.id) +
+		",\"name\":\"" + jsonEscape(c.name) + "\"" +
+		",\"creator\":\"" + c.creator.String() + "\"" +
+		",\"contributionUgnot\":" + strconv.FormatInt(c.contribution, 10) +
+		",\"members\":[" + strings.Join(members, ",") + "]" +
+		",\"contributed\":[" + strings.Join(flags, ",") + "]" +
+		",\"maxMembers\":" + strconv.Itoa(c.maxMembers) +
+		",\"depositUgnot\":" + strconv.FormatInt(c.deposit, 10) +
+		",\"roundDays\":" + strconv.Itoa(c.roundDays) +
+		",\"roundPotUgnot\":" + strconv.FormatInt(c.roundPot, 10) +
+		",\"round\":" + strconv.Itoa(c.round) +
+		",\"nextRecipient\":\"" + next + "\"" +
+		",\"state\":\"" + stateName(c.state) + "\"" +
+		",\"roundDeadlineUnix\":" + strconv.FormatInt(c.roundDeadline, 10) +
+		",\"totalPaidOutUgnot\":" + strconv.FormatInt(c.totalPaidOut, 10) + "}"
+}
+
+// GetCircleJSON returns one circle as a JSON object string.
+func GetCircleJSON(circleID int) string {
+	return circleJSON(getCircle(circleID))
+}
+
+// GetCirclesJSON returns all circles as a JSON array string (creation order).
+func GetCirclesJSON() string {
+	parts := []string{}
+	circlesTree.Iterate("", "", func(key string, value any) bool {
+		if c, ok := value.(*Circle); ok {
+			parts = append(parts, circleJSON(c))
+		}
+		return false
+	})
+	return "[" + strings.Join(parts, ",") + "]"
+}
+
+// GetUserCirclesJSON returns a JSON array of circle IDs the address belongs to.
+func GetUserCirclesJSON(addrStr string) string {
+	who := address(addrStr)
+	ids := []string{}
+	circlesTree.Iterate("", "", func(key string, value any) bool {
+		if c, ok := value.(*Circle); ok && memberIndex(c, who) >= 0 {
+			ids = append(ids, strconv.Itoa(c.id))
+		}
+		return false
+	})
+	return "[" + strings.Join(ids, ",") + "]"
+}
+
+// GetStatsJSON returns global counters as a JSON object string.
+func GetStatsJSON() string {
+	counts := map[int]int{}
+	var totalPaid int64
+	circlesTree.Iterate("", "", func(key string, value any) bool {
+		if c, ok := value.(*Circle); ok {
+			counts[c.state]++
+			totalPaid += c.totalPaidOut
+		}
+		return false
+	})
+	return "{\"total\":" + strconv.Itoa(circlesTree.Size()) +
+		",\"forming\":" + strconv.Itoa(counts[StateForming]) +
+		",\"active\":" + strconv.Itoa(counts[StateActive]) +
+		",\"completed\":" + strconv.Itoa(counts[StateCompleted]) +
+		",\"cancelled\":" + strconv.Itoa(counts[StateCancelled]) +
+		",\"totalPaidOutUgnot\":" + strconv.FormatInt(totalPaid, 10) + "}"
 }
 
 // GetReputation returns a portable savings reputation for an address across

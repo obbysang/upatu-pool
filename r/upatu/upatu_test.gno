@@ -8,7 +8,7 @@ import (
 
 	"chain"
 	"chain/banker"
-	"gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca"
+	"gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca/v2"
 	"gno.land/p/nt/testutils/v0"
 )
 
@@ -19,7 +19,7 @@ import (
 // table-driven tests (p/rosca/rosca_test.gno), and the realm tests below pin
 // the state predicates those guards rely on plus every happy path.
 
-const pkgPath = "gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2"
+const pkgPath = "gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v3"
 
 func fundRealm(cur realm) {
 	testing.IssueCoins(chain.PackageAddress(pkgPath), chain.NewCoins(chain.NewCoin("ugnot", 50000000)))
@@ -75,6 +75,23 @@ func TestFullLifecycleWithDeposits(cur realm, t *testing.T) {
 	Payout(cross(cur), id)
 	if balance(alice) != 2000000 {
 		t.Fatalf("alice should hold the 2 GNOT pot, has %d", balance(alice))
+	}
+	// JSON views for the frontend/indexer.
+	js := GetCircleJSON(id)
+	if !strings.Contains(js, "\"state\":\"Active\"") || !strings.Contains(js, "\"round\":2") {
+		t.Fatalf("circle JSON wrong: %s", js)
+	}
+	if all := GetCirclesJSON(); !strings.Contains(all, "Lifecycle Chama") {
+		t.Fatalf("circles JSON missing circle: %s", all)
+	}
+	if stats := GetStatsJSON(); !strings.Contains(stats, "\"active\":1") {
+		t.Fatalf("stats JSON wrong: %s", stats)
+	}
+	if mine := GetUserCirclesJSON(bob.String()); !strings.Contains(mine, strconv.Itoa(id)) {
+		t.Fatalf("user circles JSON wrong: %s", mine)
+	}
+	if detail := Render("circle/" + strconv.Itoa(id)); !strings.Contains(detail, "Recent activity") || !strings.Contains(detail, "received the pot") {
+		t.Fatalf("detail render missing activity: %.300s", detail)
 	}
 
 	// Round 2: both contribute, bob is paid, circle completes, deposits refund.
