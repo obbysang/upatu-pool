@@ -12,7 +12,7 @@ or a WhatsApp thread.
 
 ## Live links
 
-- **Realm (Onyx testnet):** https://latest.testnets.gno.land/r/g1j47f345e824pd9w2veqnlfx45p37lqw2ln893z/upatu
+- **Realm (Onyx testnet):** https://latest.testnets.gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu
   *(deployment pending testnet faucet funding for the key below — see "Deploying" and `BLOCKERS.md`; the realm passes `gno test` and runs unchanged on a local `gnodev` chain)*
 - **Frontend:** static build in `apps/web/dist` (React + TypeScript + Tailwind). Demo mode is
   labelled in the UI; chain reads go to the Onyx RPC (`vm/qrender`).

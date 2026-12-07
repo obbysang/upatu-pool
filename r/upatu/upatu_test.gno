@@ -8,7 +8,7 @@ import (
 
 	"chain"
 	"chain/banker"
-	"gno.land/p/g1j47f345e824pd9w2veqnlfx45p37lqw2ln893z/rosca"
+	"gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca"
 	"gno.land/p/nt/testutils/v0"
 )
 
@@ -19,7 +19,7 @@ import (
 // table-driven tests (p/rosca/rosca_test.gno), and the realm tests below pin
 // the state predicates those guards rely on plus every happy path.
 
-const pkgPath = "gno.land/r/g1j47f345e824pd9w2veqnlfx45p37lqw2ln893z/upatu"
+const pkgPath = "gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu"
 
 func fundRealm(cur realm) {
 	testing.IssueCoins(chain.PackageAddress(pkgPath), chain.NewCoins(chain.NewCoin("ugnot", 50000000)))

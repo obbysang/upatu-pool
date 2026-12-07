@@ -10,7 +10,7 @@ Rotating savings circles (chamas) on Gno.land: roster, contributions and payout 
 
 ## Live deployment link (testnet)
 OPERATOR: after faucet funding + `scripts/deploy.ps1`, paste:
-https://latest.testnets.gno.land/r/g1j47f345e824pd9w2veqnlfx45p37lqw2ln893z/upatu
+https://latest.testnets.gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu
 (Fix the address segment to the deployed key's address if you deploy under your own key — see HANDOFF.md step 1–2. Do not submit claiming this link until it loads.)
 
 ## Public repository

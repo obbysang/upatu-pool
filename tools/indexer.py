@@ -25,7 +25,7 @@ import sys
 import urllib.request
 
 DEFAULT_RPC = "https://rpc.latest.testnets.gno.land:443"
-DEFAULT_REALM = "gno.land/r/g1j47f345e824pd9w2veqnlfx45p37lqw2ln893z/upatu"
+DEFAULT_REALM = "gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu"
 
 
 def abci_query(rpc: str, path: str, data: str) -> str:
