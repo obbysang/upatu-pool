@@ -1,14 +1,17 @@
 @import "tailwindcss";
 
-/* Design tokens live here (Tailwind v4 theme). Components use Tailwind
-   palette classes only — no hard-coded hex in components. */
+/* Syntra design tokens (Phase 3) — aliases keep the hero's `n3` names.
+   Components use these utilities; no hard-coded hex outside this file
+   (the hero's BLOCK_CSS defines the same values for its root scope). */
 @theme {
-  /* TODO(font): the reference's `font-heading` family name was not provided
-     (no tailwind.config / font files in repo). System sans is the temporary
-     placeholder allowed by the redesign spec §3 — replace --font-heading and
-     --font-sans with the operator-supplied font names. See REDESIGN_PLAN.md. */
+  --color-n3-page: #f8f7f3;
+  --color-n3-ink: #171717;
+  --color-n3-grey: #74716c;
+  --color-n3-line: #d9d6d0;
+  --color-n3-accent: #ff7a2f;
+  --font-n3-sans: 'Onest', ui-sans-serif, system-ui, sans-serif;
+  /* Transitional (Zeus pass) — removed when App.tsx is migrated in Phase 4. */
   --font-heading: ui-sans-system, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-sans: ui-sans-system, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 html {
@@ -16,7 +19,7 @@ html {
 }
 
 body {
-  background: #ffffff;
-  color: #111827;
-  font-family: var(--font-sans);
+  background: #f8f7f3;
+  color: #171717;
+  font-family: var(--font-n3-sans);
 }
