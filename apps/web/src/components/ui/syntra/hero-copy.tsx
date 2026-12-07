@@ -61,7 +61,7 @@ export const HeroCopy = () => {
 
       <div {...rise(0.4)} className='n3-rise mt-9 flex flex-wrap items-center gap-3'>
         <a
-          href='#circles'
+          href='#circle/1'
           className='n3-flip bg-(color:--color-n3-accent) focus-visible:outline-(color:--color-n3-ink) inline-flex h-13 items-center rounded-full px-7 text-[16px] font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-14'
         >
           <FlipLabel className='gap-2.5'>
@@ -70,7 +70,7 @@ export const HeroCopy = () => {
           </FlipLabel>
         </a>
         <a
-          href='#how'
+          href='#circles'
           className='n3-flip border-(color:--color-n3-line) text-(color:--color-n3-ink) focus-visible:outline-(color:--color-n3-accent) inline-flex h-13 items-center rounded-full border bg-white/50 px-6 text-[16px] focus-visible:outline-2 focus-visible:outline-offset-2 sm:h-14'
         >
           <FlipLabel className='gap-3'>

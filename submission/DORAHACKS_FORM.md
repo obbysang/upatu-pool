@@ -13,8 +13,8 @@ Upatu Pool puts East Africa's chama savings circles on Gno.land: the roster, con
 A chama (rotating savings and credit association) is how millions of people save: members chip in the same amount each round and take turns receiving the whole pot. Upatu Pool moves that trusted little system on-chain. A pure Gno package (`rosca`) holds the economics — validation, pot math, deadline rules — and a thin realm owns the state and the ugnot: circles move Forming → Active → Completed (or Cancelled), joins close at start, deposits are held and forfeited only on default, and overdue rounds can be closed by anyone with defaulters flagged. Every address accumulates a portable reputation (rounds paid on time, defaults, circles completed) across all circles. The React app transacts for real via Adena by default, reads state with `qeval`, and keeps a clearly labelled sandbox for visitors without a wallet. Judges can join the open demo circle on gnoweb or in the app and complete a round in minutes.
 
 ## Live deployment link (testnet)
-https://latest.testnets.gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2
-Package: https://latest.testnets.gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca
+https://latest.testnets.gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v3
+Package: https://latest.testnets.gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca/v2
 
 ## App URL
 OPERATOR: paste deployed frontend URL after hosting `apps/web/dist` (HANDOFF step).
@@ -33,7 +33,7 @@ Upatu Pool is a rotating savings circle (chama) protocol on Gno.land. A creator 
 
 ## How we built it
 - **Pure package `gno.land/p/<addr>/rosca`:** validation, AllPaid/PotFor/NextRecipient/DeadlinePassed/ProgressBasisPoints — no state, no banker. Table-driven tests.
-- **Realm `gno.land/r/<addr>/upatu/v2`:** AVL-tree storage for circles and reputations, lifecycle states, deposit accounting, events on every transition, Render routes (`""`, `circle/<id>`, `user/<addr>`) with txlink action links. `gno test` covers full lifecycle, manual start/cancel refunds, and the deadline/default/deposit path.
+- **Realm `gno.land/r/<addr>/upatu/v3`:** AVL-tree storage for circles and reputations, lifecycle states, deposit accounting, events on every transition, Render routes (`""`, `circle/<id>`, `user/<addr>`) with txlink action links. `gno test` covers full lifecycle, manual start/cancel refunds, and the deadline/default/deposit path.
 - **Frontend (TypeScript):** live-by-default via Adena (`AddEstablish`/`GetAccount`/`DoContract`), qeval state reads, labelled Sandbox mirror of the same state machine, lazy-loaded hero.
 - **Indexer (Python stdlib):** count/ids/summaries over RPC → `circles.json`, with fixture tests.
 - Deploy note: Onyx parks new packages until its approver enables them (~minutes); both this project's packages are live (heights 1696417+).

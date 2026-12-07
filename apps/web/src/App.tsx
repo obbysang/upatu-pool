@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Copy, FilePen, RefreshCw, ShieldCheck, Users, Wallet } from 'lucide-react';
-import { SyntraMark } from '@/components/ui/syntra/navbar';
+import { ArrowRight, Copy, FilePen, RefreshCw, ShieldCheck, Users, Wallet, X } from 'lucide-react';
+import { UpatuMark } from '@/components/ui/upatu-mark';
+import { ContributeIllustration, EmptyIllustration, JoinIllustration, PayoutIllustration, ProblemIllustration, WalletIllustration, Identicon } from '@/components/ui/illustrations';
 import { Eyebrow, FlipButton, GlassCard, Reveal, Section, SectionHeading } from '@/components/ui/primitives';
 import {
   PERSONAS,
@@ -34,10 +35,13 @@ import {
   fetchLiveCircles,
   fetchRealmRender,
   fetchReputation,
+  fetchStats,
   gnoscanTxUrl,
   hasAdena,
+  humanTxError,
   realmPath,
   rpcUrl,
+  type ChainStats,
   type LiveCircle,
   type Reputation
 } from './lib/chain';
@@ -48,6 +52,15 @@ const STORAGE_KEY = 'upatu-pool-v1';
 
 type Lang = 'en' | 'sw';
 type Mode = 'live' | 'sandbox';
+
+interface PendingAction {
+  label: string;
+  func: string;
+  args: string[];
+  sendUgnot: number;
+  amountLabel: string;
+  recipientLabel: string;
+}
 
 const T: Record<string, { en: string; sw: string }> = {
   circlesEyebrow: { en: 'Your circles', sw: 'Midua yako' },
@@ -114,12 +127,11 @@ function Avatar({ personId, size = 'md' }: { personId: string; size?: 'sm' | 'md
   );
 }
 
-const STEP_ICONS = [FilePen, Users, ShieldCheck, ArrowRight];
+const STEP_ILLUS = [JoinIllustration, ContributeIllustration, PayoutIllustration];
 const STEPS: Array<[string, string, string]> = [
-  ['Create', 'Tengeneza', 'A member starts a circle: fixed contribution, max seats. They become member #1 in the payout queue.'],
-  ['Join', 'Jiunge', 'Others take free seats. The roster is realm state — visible to everyone, editable by no one.'],
-  ['Contribute', 'Changia', 'Each round, every member pays the same ugnot amount. Paid members tick off in public.'],
-  ['Payout', 'Lipua', 'At 100% funded, anyone can trigger Payout(). The pot goes to the next member in queue. Round advances.']
+  ['Join a circle', 'Jiunge kikundi', 'Take a seat in the payout queue. One member per seat, in joining order — visible to everyone in the realm.'],
+  ['Contribute each round', 'Changia kila awamu', 'Everyone pays the same GNOT amount each round. Paid members tick off in public; the pot fills.'],
+  ['One member receives the pot', 'Mwanachama mmoja hupokea', 'When everyone has paid, anyone can release the pot to the next member in the queue. Round advances.']
 ];
 
 const inputClass =
@@ -150,6 +162,13 @@ export default function App() {
   const [wrongNetwork, setWrongNetwork] = useState(false);
   const [txPending, setTxPending] = useState('');
   const [txHash, setTxHash] = useState('');
+  const [txStage, setTxStage] = useState<'' | 'waiting-signature' | 'submitted' | 'confirmed' | 'failed'>('');
+  const [txErrorDetail, setTxErrorDetail] = useState('');
+  const [chainStats, setChainStats] = useState<ChainStats | null>(null);
+  const [inviteId, setInviteId] = useState<number | null>(null);
+  const [nowSec, setNowSec] = useState(Math.floor(Date.now() / 1000));
+  const [preview, setPreview] = useState<PendingAction | null>(null);
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [repAddress, setRepAddress] = useState('');
   const [rep, setRep] = useState<Reputation | null>(null);
 
@@ -167,7 +186,7 @@ export default function App() {
   const [chainText, setChainText] = useState('');
   const [chainError, setChainError] = useState('');
   const [chainLoading, setChainLoading] = useState(false);
-  const [adenaPresent] = useState(hasAdena);
+  const [adenaPresent, setAdenaPresent] = useState(hasAdena);
 
   useEffect(() => {
     try {
@@ -196,15 +215,61 @@ export default function App() {
 
   useEffect(() => {
     void refreshLive();
-    // Deep link: /#circle/<id>
-    const m = window.location.hash.match(/^#circle\/(\d+)$/);
-    if (m) {
-      const id = parseInt(m[1], 10);
-      setLiveSel(id);
-      setSandboxSel(id);
-    }
+    void fetchStats().then(setChainStats).catch(() => setChainStats(null));
+    const applyHash = () => {
+      const h = window.location.hash;
+      const circle = h.match(/^#circle\/(\d+)$/);
+      const join = h.match(/^#join\/(\d+)$/);
+      const user = h.match(/^#user\/(g1[0-9a-z]+)$/);
+      if (join) {
+        const id = parseInt(join[1], 10);
+        setMode('live');
+        setLiveSel(id);
+        setInviteId(id);
+      } else if (circle) {
+        const id = parseInt(circle[1], 10);
+        setLiveSel(id);
+        setSandboxSel(id);
+        setInviteId(null);
+      } else if (h === '#sandbox') {
+        setMode('sandbox');
+      } else if (user) {
+        setRepAddress(user[1]);
+        void fetchReputation(user[1]).then(setRep).catch(() => setRep(null));
+      }
+    };
+    applyHash();
+    window.addEventListener('hashchange', applyHash);
+    const tick = setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 30000);
+    return () => {
+      window.removeEventListener('hashchange', applyHash);
+      clearInterval(tick);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Wallet modal: keep the balance fresh while it is open.
+  useEffect(() => {
+    if (!walletModalOpen || !wallet) return;
+    const iv = setInterval(() => {
+      void fetchBalanceUgnot(wallet).then(setWalletBalance).catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(iv);
+  }, [walletModalOpen, wallet]);
+
+  // Wallet modal: once ready (connected, right network, funded), resume the pending action.
+  useEffect(() => {
+    if (!walletModalOpen || !wallet || wrongNetwork) return;
+    let needed = 100000; // gas buffer
+    try {
+      const raw = sessionStorage.getItem('upatu-pending-action');
+      if (raw) needed += (JSON.parse(raw) as PendingAction).sendUgnot || 0;
+    } catch {
+      /* keep default */
+    }
+    if (walletBalance !== null && walletBalance >= needed) resumePending();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walletModalOpen, wallet, walletBalance, wrongNetwork]);
 
   const sandboxSelected: Circle | undefined = state.circles.find((c) => c.id === sandboxSel) ?? state.circles[0];
   const liveSelected: LiveCircle | undefined = liveCircles.find((c) => c.id === liveSel) ?? liveCircles[0];
@@ -230,18 +295,67 @@ export default function App() {
     setError('');
     setNotice('');
     setTxHash('');
+    setTxErrorDetail('');
     setTxPending(label);
+    setTxStage('waiting-signature');
     try {
       const hash = await call();
       setTxHash(hash);
-      setNotice(`${label} confirmed.`);
+      setTxStage('submitted');
       await refreshLive();
+      void fetchStats().then(setChainStats).catch(() => undefined);
       if (wallet) setWalletBalance(await fetchBalanceUgnot(wallet).catch(() => null));
+      setTxStage('confirmed');
+      setNotice(`${label} confirmed on-chain.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Transaction failed.');
+      const raw = e instanceof Error ? e.message : 'Transaction failed.';
+      setTxStage('failed');
+      setError(humanTxError(raw));
+      setTxErrorDetail(raw);
     } finally {
       setTxPending('');
     }
+  }
+
+  /** Entry point for every live action: preview first, wallet only at intent. */
+  function requestTx(action: PendingAction) {
+    setError('');
+    setTxHash('');
+    setTxStage('');
+    if (!wallet) {
+      // Remember the intent across connect/faucet, then resume into preview.
+      try {
+        sessionStorage.setItem('upatu-pending-action', JSON.stringify(action));
+      } catch {
+        /* session storage unavailable */
+      }
+      setAdenaPresent(hasAdena());
+      setWalletModalOpen(true);
+      return;
+    }
+    setPreview(action);
+  }
+
+  function resumePending() {
+    try {
+      const raw = sessionStorage.getItem('upatu-pending-action');
+      if (!raw) return;
+      sessionStorage.removeItem('upatu-pending-action');
+      const action = JSON.parse(raw) as PendingAction;
+      setWalletModalOpen(false);
+      setPreview(action);
+    } catch {
+      /* ignore malformed pending action */
+    }
+  }
+
+  async function executePreview() {
+    const action = preview;
+    setPreview(null);
+    if (!action || !wallet) return;
+    await runLive(action.label, () =>
+      callViaAdena(wallet, { func: action.func, args: action.args, sendUgnot: action.sendUgnot })
+    );
   }
 
   function requireWallet(): string {
@@ -285,16 +399,16 @@ export default function App() {
 
   function handleCreateLive(e: React.FormEvent) {
     e.preventDefault();
-    const caller = requireWallet();
     const contributionUgnot = Math.round(Number(newContribution) * UGNOT_PER_GNOT);
     const depositUgnot = Math.round(Number(newDeposit) * UGNOT_PER_GNOT);
-    void runLive('Create circle', () =>
-      callViaAdena(caller, {
-        func: 'CreateCircle',
-        args: [newName.trim(), String(contributionUgnot), String(Number(newMax)), String(depositUgnot), String(Number(newRoundDays))],
-        sendUgnot: depositUgnot
-      })
-    );
+    requestTx({
+      label: 'Create circle',
+      func: 'CreateCircle',
+      args: [newName.trim(), String(contributionUgnot), String(Number(newMax)), String(depositUgnot), String(Number(newRoundDays))],
+      sendUgnot: depositUgnot,
+      amountLabel: depositUgnot > 0 ? formatGnot(depositUgnot) : '0 GNOT (no deposit)',
+      recipientLabel: 'Held as your security deposit by the realm'
+    });
   }
 
   async function refreshChain() {
@@ -375,7 +489,7 @@ export default function App() {
         fallback={
           <header className='n3-frame mx-auto flex h-24 max-w-360 items-center' aria-busy='true'>
             <span className='flex items-center gap-2.5'>
-              <SyntraMark className='size-9' />
+              <UpatuMark className='size-9 text-n3-ink' />
               <span className='text-[26px] font-medium tracking-[-0.04em]'>upatu pool</span>
             </span>
           </header>
@@ -409,21 +523,220 @@ export default function App() {
                 {error}
               </div>
             )}
+            {txPending && (
+              <p role='status' className='mt-3 text-sm font-medium text-n3-accent-dark'>
+                {txStage === 'waiting-signature' ? `Waiting for signature in Adena — ${txPending}…` : `${txPending}…`}
+              </p>
+            )}
             {txHash && (
               <p className='mt-3 text-sm'>
-                Tx:{' '}
+                {txStage === 'submitted' ? 'Submitted — confirming on-chain… ' : 'Confirmed ✓ '}
                 <a className='font-medium text-n3-accent-dark underline' href={gnoscanTxUrl(txHash)} target='_blank' rel='noreferrer'>
                   {txHash.slice(0, 16)}… — view realm on gnoweb ↗
                 </a>
               </p>
             )}
-            {txPending && (
-              <p role='status' className='mt-3 text-sm font-medium text-n3-accent-dark'>
-                {txPending}… confirm in Adena / waiting for chain
-              </p>
+            {txErrorDetail && (
+              <details className='mt-2 text-sm text-n3-grey'>
+                <summary className='cursor-pointer font-medium'>Technical details</summary>
+                <code className='mt-1 block break-all'>{txErrorDetail}</code>
+              </details>
             )}
           </div>
         )}
+
+        {/* ── Live stats strip (from the chain, no wallet needed) ── */}
+        <Section className='py-10 lg:py-14'>
+          <Reveal>
+            <div className='flex flex-wrap items-end justify-between gap-3'>
+              <Eyebrow>Live on Onyx testnet</Eyebrow>
+              <span className='bg-n3-accent/10 text-n3-accent-dark rounded-full px-2.5 py-1 text-xs font-semibold'>Testnet GNOT</span>
+            </div>
+            <div className='mt-6 grid grid-cols-2 gap-5 lg:grid-cols-4'>
+              {[
+                ['Circles on-chain', chainStats ? String(chainStats.total) : '—'],
+                ['Active now', chainStats ? String(chainStats.active) : '—'],
+                ['Completed', chainStats ? String(chainStats.completed) : '—'],
+                ['Paid out so far', chainStats ? formatGnot(chainStats.totalPaidOutUgnot) : '—']
+              ].map(([label, value]) => (
+                <GlassCard key={label}>
+                  <p className='text-sm text-n3-grey'>{label}</p>
+                  <p className='mt-1 text-3xl font-semibold tracking-[-0.02em] tabular-nums'>{value}</p>
+                </GlassCard>
+              ))}
+            </div>
+            <p className='mt-3 text-sm text-n3-grey'>Read live from the realm with `GetStatsJSON()` — no wallet required to watch.</p>
+          </Reveal>
+
+          {/* Problem + how the code handles defaults */}
+          <div className='mt-16 grid items-center gap-10 lg:grid-cols-2'>
+            <Reveal>
+              <SectionHeading
+                eyebrow='The problem'
+                title='Trust lives in a notebook.'
+                accentWord='Defaults happen.'
+                body='Chamas run on trust and paper records. When a member stops paying, the group argues from memory — and the treasurer holding the cash is a single point of failure.'
+              />
+              <ul className='mt-6 space-y-3 text-[15px] leading-[1.6] text-n3-grey'>
+                <li><strong className='font-medium text-n3-ink'>Deadline, not drama:</strong> every round has a deadline. After it, anyone can close the round — no vote, no chasing.</li>
+                <li><strong className='font-medium text-n3-ink'>Collected pot still pays out:</strong> whoever is next in the queue receives what was collected, plus forfeited deposits.</li>
+                <li><strong className='font-medium text-n3-ink'>Defaults are remembered:</strong> misses land in a portable on-chain reputation the next group can check before inviting you.</li>
+              </ul>
+            </Reveal>
+            <Reveal delay={0.1}>
+              <GlassCard>
+                <ProblemIllustration className='w-full' />
+                <p className='mt-4 text-center text-sm text-n3-grey'>The market circle: everyone sees the same page.</p>
+              </GlassCard>
+            </Reveal>
+          </div>
+        </Section>
+
+        {/* ── Tx preview + wallet readiness (live actions pause here) ── */}
+        {preview && (
+          <div className='fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center' role='dialog' aria-modal='true' aria-label='Review transaction'>
+            <GlassCard className='w-full max-w-md'>
+              <Eyebrow>Review transaction</Eyebrow>
+              <h2 className='mt-4 text-xl font-semibold tracking-[-0.015em]'>{preview.label}</h2>
+              <dl className='mt-5 space-y-3 text-[15px]'>
+                <div className='border-n3-line/70 flex items-center justify-between border-b pb-3'>
+                  <dt className='text-n3-grey'>Amount</dt>
+                  <dd className='flex items-center gap-2 font-medium'>
+                    {preview.amountLabel}
+                    <span className='bg-n3-accent/10 text-n3-accent-dark rounded-full px-2 py-0.5 text-[11px] font-semibold'>Testnet GNOT</span>
+                  </dd>
+                </div>
+                <div className='border-n3-line/70 flex items-center justify-between border-b pb-3'>
+                  <dt className='text-n3-grey'>To / purpose</dt>
+                  <dd className='font-medium'>{preview.recipientLabel}</dd>
+                </div>
+                <div className='flex items-center justify-between'>
+                  <dt className='text-n3-grey'>Network fee</dt>
+                  <dd className='font-medium'>Gas as used (cap 0.1 GNOT)</dd>
+                </div>
+              </dl>
+              <p className='mt-4 text-sm text-n3-grey'>Transactions can't be reversed.</p>
+              <div className='mt-6 flex gap-3'>
+                <FlipButton variant='primary' onClick={() => void executePreview()} labelClassName='gap-2'>
+                  Confirm in wallet
+                </FlipButton>
+                <FlipButton variant='secondary' onClick={() => setPreview(null)} labelClassName='gap-2'>
+                  Cancel
+                </FlipButton>
+              </div>
+            </GlassCard>
+          </div>
+        )}
+
+        {walletModalOpen && (
+          <div className='fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center' role='dialog' aria-modal='true' aria-label='Connect your wallet'>
+            <GlassCard className='w-full max-w-md'>
+              <div className='flex items-start justify-between'>
+                <div>
+                  <Eyebrow>Wallet</Eyebrow>
+                  <h2 className='mt-3 text-xl font-semibold tracking-[-0.015em]'>Connect your wallet</h2>
+                </div>
+                <button onClick={() => setWalletModalOpen(false)} aria-label='Close' className='rounded-full p-1 transition duration-200 hover:bg-black/5'>
+                  <X className='size-5' aria-hidden />
+                </button>
+              </div>
+              <ol className='mt-6 space-y-4 text-[15px]'>
+                <li className='flex items-center justify-between gap-3'>
+                  <span>1. Adena installed</span>
+                  {adenaPresent ? (
+                    <span className='font-medium text-n3-accent-dark'>Detected ✓</span>
+                  ) : (
+                    <a className='font-medium text-n3-accent-dark underline' href='https://adena.app' target='_blank' rel='noreferrer'>
+                      Install Adena
+                    </a>
+                  )}
+                </li>
+                <li className='flex items-center justify-between gap-3'>
+                  <span>2. Connected</span>
+                  {wallet ? (
+                    <button
+                      className='font-medium'
+                      title='Copy address'
+                      onClick={() => void navigator.clipboard?.writeText(wallet).then(() => setNotice('Address copied.'))}
+                    >
+                      {wallet.slice(0, 10)}…{wallet.slice(-4)} ⧉
+                    </button>
+                  ) : (
+                    <FlipButton variant='dark' size='sm' onClick={() => void handleConnect()} labelClassName='gap-2'>
+                      Connect Adena
+                    </FlipButton>
+                  )}
+                </li>
+                <li className='flex items-center justify-between gap-3'>
+                  <span>3. Correct network (Onyx testnet)</span>
+                  {wrongNetwork ? (
+                    <span className='text-right text-sm font-medium text-n3-accent-dark'>Switch Adena to Onyx (onyx-1)</span>
+                  ) : wallet ? (
+                    <span className='font-medium text-n3-accent-dark'>Onyx ✓</span>
+                  ) : (
+                    <span className='text-n3-grey'>—</span>
+                  )}
+                </li>
+                <li className='flex items-center justify-between gap-3'>
+                  <span>4. Enough test GNOT</span>
+                  <span className='flex items-center gap-2'>
+                    <span className='font-medium'>{walletBalance !== null ? formatGnot(walletBalance) : '—'}</span>
+                    <button
+                      className='text-sm font-medium text-n3-accent-dark underline'
+                      onClick={() => {
+                        if (wallet) void navigator.clipboard?.writeText(wallet);
+                        window.open('https://faucet.gno.land', '_blank', 'noopener');
+                      }}
+                    >
+                      Get test GNOT
+                    </button>
+                  </span>
+                </li>
+              </ol>
+              <p className='mt-5 text-sm text-n3-grey'>
+                {wallet ? 'Funding detected automatically — your transaction review will resume here.' : 'Connect, then review the transaction before anything is sent.'}
+              </p>
+            </GlassCard>
+          </div>
+        )}
+
+        {/* ── Featured demo circle (judge fast path) ── */}
+        <Section className='py-6 lg:py-10'>
+          <Reveal>
+            <GlassCard className='n3-stage-card-lit'>
+              <div className='flex flex-wrap items-center justify-between gap-4'>
+                <div>
+                  <Eyebrow>Featured demo circle</Eyebrow>
+                  <h2 className='mt-3 text-xl font-semibold tracking-[-0.015em]'>
+                    {liveCircles.find((c) => c.name.includes('Demo'))?.name ?? 'Open Demo Circle — join us'}
+                  </h2>
+                  <p className='mt-1 text-sm text-n3-grey'>
+                    1 GNOT per round · 100 ugnot deposit (testnet) · seat #{(liveCircles.find((c) => c.name.includes('Demo'))?.memberCount ?? 1) + 1} in the payout queue is yours if you join first.
+                  </p>
+                </div>
+                <FlipButton
+                  variant='primary'
+                  href='#circle/1'
+                  onClick={() => {
+                    setMode('live');
+                    const demo = liveCircles.find((c) => c.name.includes('Demo'));
+                    if (demo) setLiveSel(demo.id);
+                  }}
+                  labelClassName='gap-2'
+                >
+                  View demo circle
+                  <ArrowRight className='size-4' strokeWidth={1.8} aria-hidden />
+                </FlipButton>
+              </div>
+            </GlassCard>
+          </Reveal>
+          <Reveal delay={0.08}>
+            <p className='mt-6 text-[15px] text-n3-grey'>
+              <strong className='font-medium text-n3-ink'>Reputation travels with you.</strong> Pay on time across circles, and any group can check
+              your record before inviting you — a credit history built by saving, not by a bank. Try the lookup in the circles section below.
+            </p>
+          </Reveal>
+        </Section>
 
         {/* ── Circles ── */}
         <Section id='circles'>
@@ -499,7 +812,18 @@ export default function App() {
                 </GlassCard>
               </Reveal>
 
-              {liveLoading && <p className='mt-6 text-sm text-n3-grey'>Reading circles from {rpcUrl()}…</p>}
+              {liveLoading && (
+                <div className='mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3' aria-busy='true' aria-label='Loading circles'>
+                  {[0, 1, 2].map((i) => (
+                    <GlassCard key={i}>
+                      <div className='h-5 w-2/3 animate-pulse rounded-full bg-n3-ink/10' />
+                      <div className='mt-3 h-4 w-1/2 animate-pulse rounded-full bg-n3-ink/10' />
+                      <div className='bg-n3-ink/5 mt-4 h-2 animate-pulse rounded-full' />
+                      <div className='mt-3 h-4 w-1/3 animate-pulse rounded-full bg-n3-ink/10' />
+                    </GlassCard>
+                  ))}
+                </div>
+              )}
               {liveError && (
                 <p role='alert' className='n3-stage-card n3-stage-card-lit mt-6 px-5 py-4 text-[15px] text-n3-accent-dark'>
                   {liveError}
@@ -565,7 +889,15 @@ export default function App() {
                           </p>
                           {liveSelected.roundDeadlineUnix > 0 && (
                             <p className='mt-1 text-sm text-n3-grey'>
-                              Deadline: {new Date(liveSelected.roundDeadlineUnix * 1000).toUTCString()}
+                              Deadline: {new Date(liveSelected.roundDeadlineUnix * 1000).toUTCString()} —{' '}
+                              {liveDeadlinePassed(liveSelected)
+                                ? 'passed: anyone can close this round'
+                                : `${Math.max(0, Math.floor((liveSelected.roundDeadlineUnix - nowSec) / 86400))}d ${Math.max(0, Math.floor(((liveSelected.roundDeadlineUnix - nowSec) % 86400) / 3600))}h left`}
+                            </p>
+                          )}
+                          {inviteId === liveSelected.id && (
+                            <p className='bg-n3-accent/10 text-n3-accent-dark mt-3 rounded-2xl px-4 py-3 text-sm font-medium'>
+                              You've been invited to “{liveSelected.name}” — join below to take your seat in the payout queue.
                             </p>
                           )}
                         </div>
@@ -581,7 +913,14 @@ export default function App() {
                           return (
                             <li key={m + i} className='border-n3-line/70 flex flex-wrap items-center gap-3 border-b py-3 last:border-b-0'>
                               <span className='text-sm font-medium tabular-nums text-n3-grey'>{i + 1}.</span>
-                              <span className='text-sm font-medium'>{m.slice(0, 12)}…{m.slice(-4)}{mine ? ' (you)' : ''}</span>
+                              <Identicon seed={m} size={28} />
+                              <button
+                                className='text-sm font-medium'
+                                title='Copy address'
+                                onClick={() => void navigator.clipboard?.writeText(m).then(() => setNotice('Address copied.'))}
+                              >
+                                {m.slice(0, 12)}…{m.slice(-4)}{mine ? ' (you)' : ''} ⧉
+                              </button>
                               {isNext && (
                                 <span className='bg-n3-accent/10 text-n3-accent-dark rounded-full px-2.5 py-1 text-xs font-semibold'>
                                   Next payout
@@ -596,13 +935,14 @@ export default function App() {
                                     size='sm'
                                     labelClassName='gap-2'
                                     onClick={() =>
-                                      void runLive(t('contribute'), () =>
-                                        callViaAdena(requireWallet(), {
-                                          func: 'Contribute',
-                                          args: [String(liveSelected.id), String(liveSelected.contributionUgnot)],
-                                          sendUgnot: liveSelected.contributionUgnot
-                                        })
-                                      )
+                                      requestTx({
+                                        label: t('contribute'),
+                                        func: 'Contribute',
+                                        args: [String(liveSelected.id), String(liveSelected.contributionUgnot)],
+                                        sendUgnot: liveSelected.contributionUgnot,
+                                        amountLabel: formatGnot(liveSelected.contributionUgnot),
+                                        recipientLabel: `Circle #${liveSelected.id} pot`
+                                      })
                                     }
                                   >
                                     {t('contribute')} {formatGnot(liveSelected.contributionUgnot)}
@@ -623,9 +963,14 @@ export default function App() {
                               variant='primary'
                               size='sm'
                               onClick={() =>
-                                void runLive(t('joinAs'), () =>
-                                  callViaAdena(requireWallet(), { func: 'JoinCircle', args: [String(liveSelected.id)], sendUgnot: liveSelected.depositUgnot })
-                                )
+                                requestTx({
+                                  label: t('joinAs'),
+                                  func: 'JoinCircle',
+                                  args: [String(liveSelected.id)],
+                                  sendUgnot: liveSelected.depositUgnot,
+                                  amountLabel: formatGnot(liveSelected.depositUgnot),
+                                  recipientLabel: 'Held as security deposit by the realm'
+                                })
                               }
                             >
                               {t('joinAs')} {wallet ? wallet.slice(0, 6) + '…' : ''}
@@ -635,14 +980,18 @@ export default function App() {
                                 <FlipButton
                                   variant='secondary'
                                   size='sm'
-                                  onClick={() => void runLive(t('startCircle'), () => callViaAdena(requireWallet(), { func: 'StartCircle', args: [String(liveSelected.id)] }))}
+                                  onClick={() =>
+                                    requestTx({ label: t('startCircle'), func: 'StartCircle', args: [String(liveSelected.id)], sendUgnot: 0, amountLabel: '0 GNOT', recipientLabel: 'Starts the round countdown' })
+                                  }
                                 >
                                   {t('startCircle')}
                                 </FlipButton>
                                 <FlipButton
                                   variant='secondary'
                                   size='sm'
-                                  onClick={() => void runLive(t('cancelCircle'), () => callViaAdena(requireWallet(), { func: 'CancelCircle', args: [String(liveSelected.id)] }))}
+                                  onClick={() =>
+                                    requestTx({ label: t('cancelCircle'), func: 'CancelCircle', args: [String(liveSelected.id)], sendUgnot: 0, amountLabel: '0 GNOT', recipientLabel: 'Deposits refunded to members' })
+                                  }
                                 >
                                   {t('cancelCircle')}
                                 </FlipButton>
@@ -655,7 +1004,14 @@ export default function App() {
                             <FlipButton
                               variant='primary'
                               onClick={() =>
-                                void runLive(t('payout'), () => callViaAdena(requireWallet(), { func: 'Payout', args: [String(liveSelected.id)] }))
+                                requestTx({
+                                  label: t('payout'),
+                                  func: 'Payout',
+                                  args: [String(liveSelected.id)],
+                                  sendUgnot: 0,
+                                  amountLabel: formatGnot(liveSelected.roundPotUgnot),
+                                  recipientLabel: `Next in queue: ${liveSelected.nextRecipient.slice(0, 10)}…${liveSelected.nextRecipient.slice(-4)}`
+                                })
                               }
                             >
                               {t('releasePot')} {liveSelected.nextRecipient.slice(0, 8)}…
@@ -663,7 +1019,14 @@ export default function App() {
                             <FlipButton
                               variant='secondary'
                               onClick={() =>
-                                void runLive(t('closeRound'), () => callViaAdena(requireWallet(), { func: 'CloseRound', args: [String(liveSelected.id)] }))
+                                requestTx({
+                                  label: t('closeRound'),
+                                  func: 'CloseRound',
+                                  args: [String(liveSelected.id)],
+                                  sendUgnot: 0,
+                                  amountLabel: 'Collected pot + forfeited deposits',
+                                  recipientLabel: `Next in queue: ${liveSelected.nextRecipient.slice(0, 10)}…${liveSelected.nextRecipient.slice(-4)}`
+                                })
                               }
                             >
                               {t('closeRound')}
@@ -899,28 +1262,181 @@ export default function App() {
           </Reveal>
         </Section>
 
+        {/* ── My circles ── */}
+        <Section id='me'>
+          <Reveal>
+            <SectionHeading eyebrow='My circles' title='Your next action,' accentWord='pinned.' />
+          </Reveal>
+          {!wallet ? (
+            <GlassCard className='mt-8 text-center'>
+              <WalletIllustration className='mx-auto h-20 w-32' />
+              <p className='mt-4 text-lg font-semibold tracking-[-0.015em]'>Connect to see your circles</p>
+              <p className='mt-1 text-sm text-n3-grey'>Your payout positions and next actions appear here once Adena is connected.</p>
+              <div className='mt-5 flex justify-center'>
+                <FlipButton variant='dark' size='sm' onClick={() => void handleConnect()} labelClassName='gap-2'>
+                  {t('connect')}
+                </FlipButton>
+              </div>
+            </GlassCard>
+          ) : (
+            (() => {
+              const mine = liveCircles.filter((c) => c.creator === wallet || c.members.includes(wallet));
+              const actionable = mine.find((c) => {
+                const idx = c.members.indexOf(wallet);
+                if (idx < 0) return false;
+                if (c.state === StateActive && !c.contributed[idx]) return true;
+                if (c.state === StateActive && liveAllPaid(c)) return true;
+                return false;
+              });
+              return (
+                <>
+                  {actionable && (
+                    <GlassCard className='n3-stage-card-lit mt-8'>
+                      <Eyebrow>Next action</Eyebrow>
+                      <p className='mt-3 text-lg font-semibold tracking-[-0.015em]'>
+                        {actionable.contributed[actionable.members.indexOf(wallet)]
+                          ? `Release the payout for #${actionable.id}`
+                          : `Contribute ${formatGnot(actionable.contributionUgnot)} to #${actionable.id}`}
+                      </p>
+                      <div className='mt-4'>
+                        <FlipButton
+                          variant='primary'
+                          href='#circles'
+                          onClick={() => setLiveSel(actionable.id)}
+                          labelClassName='gap-2'
+                        >
+                          Open circle #{actionable.id}
+                          <ArrowRight className='size-4' strokeWidth={1.8} aria-hidden />
+                        </FlipButton>
+                      </div>
+                    </GlassCard>
+                  )}
+                  {mine.length === 0 ? (
+                    <GlassCard className='mt-8 text-center'>
+                      <EmptyIllustration className='mx-auto h-20 w-32' />
+                      <p className='mt-4 text-lg font-semibold tracking-[-0.015em]'>No circles yet</p>
+                      <p className='mt-1 text-sm text-n3-grey'>Join the open demo circle — seat #{(liveCircles.find((c) => c.name.includes('Demo'))?.memberCount ?? 1) + 1} is waiting.</p>
+                      <div className='mt-5 flex justify-center'>
+                        <FlipButton variant='primary' href='#circle/1' labelClassName='gap-2'>
+                          Join the demo circle
+                        </FlipButton>
+                      </div>
+                    </GlassCard>
+                  ) : (
+                    <div className='mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3'>
+                      {mine.map((c) => {
+                        const idx = c.members.indexOf(wallet);
+                        return (
+                          <GlassCard key={c.id}>
+                            <div className='flex items-start justify-between gap-2'>
+                              <h3 className='text-lg font-semibold tracking-[-0.015em]'>#{c.id} {c.name}</h3>
+                              <span className='bg-n3-accent/10 text-n3-accent-dark shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold'>{stateName(c.state)}</span>
+                            </div>
+                            <p className='mt-2 text-sm text-n3-grey'>
+                              Payout position: {idx >= 0 ? `#${idx + 1} of ${c.members.length}` : 'not a member yet'} · Round {c.round} · Pot{' '}
+                              {formatGnot(c.roundPotUgnot)}
+                            </p>
+                            <div className='mt-4'>
+                              <FlipButton variant='secondary' size='sm' href='#circles' onClick={() => setLiveSel(c.id)} labelClassName='gap-2'>
+                                Open
+                              </FlipButton>
+                            </div>
+                          </GlassCard>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              );
+            })()
+          )}
+        </Section>
+
         {/* ── How it works ── */}
         <Section id='how'>
           <Reveal>
             <SectionHeading eyebrow={t('howEyebrow')} title={t('howTitle')} accentWord={t('howAccent')} body="The rules are enforced by the Gno realm and its pure rosca package — this page's sandbox mirrors them 1:1 so judges can rehearse the full cycle without a wallet first." />
           </Reveal>
-          <div className='mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4'>
+          <div className='mt-10 grid gap-5 md:grid-cols-3'>
             {STEPS.map(([enTitle, swTitle, body], i) => {
-              const Icon = STEP_ICONS[i];
+              const Illus = STEP_ILLUS[i];
               return (
                 <Reveal key={enTitle} delay={i * 0.08}>
                   <GlassCard className='h-full'>
-                    <div className='flex items-center justify-between'>
-                      <span className='text-sm font-medium text-n3-grey tabular-nums'>{String(i + 1).padStart(2, '0')}</span>
-                      <Icon className='text-n3-accent size-5' strokeWidth={1.7} aria-hidden />
-                    </div>
-                    <h3 className='mt-4 text-[17px] font-semibold tracking-[-0.015em]'>{lang === 'en' ? enTitle : swTitle}</h3>
+                    <span className='text-sm font-medium text-n3-grey tabular-nums'>{String(i + 1).padStart(2, '0')}</span>
+                    <Illus className='mt-3 h-20 w-full text-n3-ink' />
+                    <h3 className='mt-3 text-[17px] font-semibold tracking-[-0.015em]'>{lang === 'en' ? enTitle : swTitle}</h3>
                     <p className='text-n3-grey mt-2 text-[15px] leading-[1.6]'>{body}</p>
                   </GlassCard>
                 </Reveal>
               );
             })}
           </div>
+        </Section>
+
+        {/* ── Open source ── */}
+        <Section id='open-source'>
+          <Reveal>
+            <SectionHeading
+              eyebrow='Open source'
+              title='The code enforces,'
+              accentWord='in public.'
+              body='Everything a circle does — joins, payments, deadlines, defaults — is realm state you can read without trusting this website.'
+            />
+          </Reveal>
+          <div className='mt-10 grid gap-5 md:grid-cols-2'>
+            <Reveal>
+              <GlassCard className='h-full'>
+                <h3 className='text-lg font-semibold tracking-[-0.015em]'>What the code enforces</h3>
+                <ul className='mt-3 list-disc space-y-2 pl-5 text-[15px] leading-[1.6] text-n3-grey'>
+                  <li>Exact contribution amounts — wrong amount or wrong coin is rejected.</li>
+                  <li>One payment per member per round; joins close once a circle starts.</li>
+                  <li>Payout goes to the next member in join order — the caller cannot redirect it.</li>
+                  <li>After the deadline, anyone can close the round; defaulters lose their deposit and gain a visible default.</li>
+                </ul>
+              </GlassCard>
+            </Reveal>
+            <Reveal delay={0.08}>
+              <GlassCard className='h-full'>
+                <h3 className='text-lg font-semibold tracking-[-0.015em]'>What it doesn't</h3>
+                <ul className='mt-3 list-disc space-y-2 pl-5 text-[15px] leading-[1.6] text-n3-grey'>
+                  <li>No identity checks — reputation is only as honest as the addresses behind it.</li>
+                  <li>No legal enforcement off-chain and no M-Pesa bridge: this is testnet GNOT mechanics.</li>
+                  <li>Members can still collude or abandon an address — the record just makes it visible.</li>
+                </ul>
+                <div className='mt-5 flex flex-wrap gap-2'>
+                  <a className='bg-n3-accent/10 text-n3-accent-dark rounded-full px-2.5 py-1 text-xs font-semibold' href={`https://latest.testnets.gno.land/r/${realmPath().replace('gno.land/r/', '')}`} target='_blank' rel='noreferrer'>Realm on gnoweb ↗</a>
+                  <a className='bg-n3-accent/10 text-n3-accent-dark rounded-full px-2.5 py-1 text-xs font-semibold' href='https://latest.testnets.gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca/v2' target='_blank' rel='noreferrer'>rosca package ↗</a>
+                  <a className='bg-n3-accent/10 text-n3-accent-dark rounded-full px-2.5 py-1 text-xs font-semibold' href='https://gnoscan.io' target='_blank' rel='noreferrer'>GnoScan ↗</a>
+                  <span className='border-n3-line rounded-full border px-2.5 py-1 text-xs font-semibold text-n3-grey'>GitHub — link after push (see repo HANDOFF)</span>
+                </div>
+              </GlassCard>
+            </Reveal>
+          </div>
+        </Section>
+
+        {/* ── FAQ ── */}
+        <Section id='faq' className='py-10 lg:py-14'>
+          <Reveal>
+            <SectionHeading eyebrow='Questions' title='Before you' accentWord='join.' />
+          </Reveal>
+          <Reveal delay={0.06}>
+            <GlassCard className='mt-8'>
+              {[
+                ['What does it cost to try?', 'Nothing real: this is the Onyx testnet. Install Adena, switch it to Onyx (onyx-1), and fund it free from the faucet. Amounts here are test GNOT.'],
+                ['What is the deposit for?', 'An optional per-circle security deposit. It is held by the realm, refunded when the circle completes, and forfeited to the round recipient only if you miss a deadline.'],
+                ['What happens if I miss a round?', 'After the deadline anyone can close the round: the collected pot still pays the next member, your default is recorded in your reputation, and your deposit (if any) goes to the recipient.'],
+                ['Who receives the pot?', 'Members take turns in joining order. The queue is fixed in the realm — the person who clicks Payout cannot change the recipient.'],
+                ['Can I see everything without a wallet?', 'Yes. Live circles, members and progress are readable with no wallet connected. You only need Adena when you click Join, Contribute, Create, Payout or Close round.'],
+                ['What is Sandbox mode?', 'A rehearsal on your device that mirrors the same rules locally. Nothing is sent anywhere. Live is the default; sandbox is only for visitors without Adena.']
+              ].map(([q, a]) => (
+                <details key={q} className='border-n3-line/70 border-b py-4 last:border-b-0'>
+                  <summary className='cursor-pointer text-[15px] font-medium'>{q}</summary>
+                  <p className='mt-2 text-[15px] leading-[1.6] text-n3-grey'>{a}</p>
+                </details>
+              ))}
+            </GlassCard>
+          </Reveal>
         </Section>
 
         {/* ── On-chain panel ── */}
@@ -1038,7 +1554,7 @@ export default function App() {
       <footer className='border-n3-line border-t'>
         <div className='n3-frame mx-auto flex max-w-360 flex-wrap items-center justify-between gap-4 py-10'>
           <a href='#top' aria-label='Upatu Pool home' className='flex items-center gap-2.5'>
-            <SyntraMark className='size-7' />
+            <UpatuMark className='size-7 text-n3-ink' />
             <span className='text-[20px] font-medium tracking-[-0.04em]'>upatu pool</span>
           </a>
           <p className='text-sm text-n3-grey'>

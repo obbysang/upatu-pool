@@ -9,8 +9,8 @@ Rotating savings circles (chamas) on Gno.land: the roster, contributions, round 
 ## Live links
 
 - **App:** frontend build in `apps/web/dist` — public URL pending operator deploy (see `docs/dev/HANDOFF.md`); locally via `npm run preview`
-- **Realm (gnoweb):** https://latest.testnets.gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2
-- **Pure package:** https://latest.testnets.gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca
+- **Realm (gnoweb):** https://latest.testnets.gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v3
+- **Pure package:** https://latest.testnets.gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca/v2
 - **Demo video:** pending operator recording — script in `submission/VIDEO_SCRIPT.md`
 - **Chain:** Onyx testnet (`onyx-1`), RPC `https://rpc.latest.testnets.gno.land:443`
 
@@ -28,13 +28,13 @@ A chama (rotating savings and credit association, ROSCA) is a savings group wher
 
 1. Install [Adena](https://adena.app) and switch it to the **Onyx testnet** (`onyx-1`).
 2. Fund it from the [faucet](https://faucet.gno.land) (paste your `g1…` address).
-3. Open the [realm on gnoweb](https://latest.testnets.gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2) and join **Circle #2 "Open Demo Circle — join us"** (100 ugnot deposit, 1 GNOT/round) — or open the frontend and use the same circle from there. No wallet? The app's **Sandbox** mode rehearses the identical rules locally.
+3. Open the [realm on gnoweb](https://latest.testnets.gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v3) and join **Circle #2 "Open Demo Circle — join us"** (100 ugnot deposit, 1 GNOT/round) — or open the frontend and use the same circle from there. No wallet? The app's **Sandbox** mode rehearses the identical rules locally.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  U[Member wallet<br/>Adena] -->|MsgCall + ugnot| R[Realm r/upatu/v2<br/>state, coins, events]
+  U[Member wallet<br/>Adena] -->|MsgCall + ugnot| R[Realm r/upatu/v3<br/>state, coins, events]
   R -->|pure rules| P[Package p/rosca<br/>validation + payout math]
   UI[React app] -->|Adena DoContract| U
   UI -->|vm/qeval reads| RPC[Onyx RPC]
@@ -63,7 +63,7 @@ Render routes: `""` home (stats, open/active circles, txlinks) · `circle/<id>` 
 ### gnokey examples (live values)
 
 ```bash
-PKG="gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2"
+PKG="gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v3"
 RPC="https://rpc.latest.testnets.gno.land:443"
 
 gnokey query vm/qrender -data "$PKG:" -remote "$RPC"
@@ -104,7 +104,7 @@ python tools/indexer.py
 
 1. `gnokey add <your-key>` — save the mnemonic yourself, offline. Never commit it.
 2. Fund ≥ 2 GNOT from https://faucet.gno.land (package ~10 KB storage deposit + calls).
-3. Set `module` in `p/rosca/gnomod.toml` and `r/upatu/gnomod.toml` to your address (`gno.land/p/<addr>/rosca`, `gno.land/r/<addr>/upatu/v2` — versioned subpaths are the upgrade path; deployed realms are immutable) and update the rosca import in `r/upatu/*.gno`.
+3. Set `module` in `p/rosca/gnomod.toml` and `r/upatu/gnomod.toml` to your address (`gno.land/p/<addr>/rosca`, `gno.land/r/<addr>/upatu/v3` — versioned subpaths are the upgrade path; deployed realms are immutable) and update the rosca import in `r/upatu/*.gno`.
 4. Deploy **package first, then realm** (the realm imports it):
    `bash scripts/deploy.sh` (deploys both), or literal `gnokey maketx addpkg` for each path.
 5. Frontend: set `VITE_GNO_RPC` / `VITE_REALM_PATH`, `npm run build`, host `apps/web/dist` on any static HTTPS host.
@@ -118,7 +118,7 @@ python tools/indexer.py
 - **Crowd-tested failure mode:** calling panicking crossing functions from `gno test` is unrecoverable in the harness, so guard rules live in the pure `rosca` package with table-driven tests and realm tests pin the happy paths + predicates (documented in the test file).
 - On Onyx, new packages sit **parked** until the chain approver enables them (~minutes); reads/calls report not-found meanwhile.
 
-Smoke-test evidence on Onyx (heights 1696545–1696552): CreateCircle → JoinCircle → Contribute ×2 → Payout on circle #1, plus demo circle #2 created for judges to join.
+Smoke-test evidence on Onyx (heights 1697770–1697775): CreateCircle → JoinCircle → StartCircle → Contribute ×2 → Payout on the demo circle, which anyone can join as member #3.
 
 ## Roadmap
 

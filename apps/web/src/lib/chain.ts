@@ -158,25 +158,93 @@ export function parseCircleSummary(line: string): LiveCircle {
   };
 }
 
-/** Full live read: count → ids → summaries → members/contributed flags. */
+const STATE_BY_NAME: Record<string, number> = {
+  Forming: CircleStateForming,
+  Active: CircleStateActive,
+  Completed: CircleStateCompleted,
+  Cancelled: CircleStateCancelled
+};
+
+/** Full live read via the JSON view (single qeval), with a summary-loop fallback. */
 export async function fetchLiveCircles(): Promise<LiveCircle[]> {
-  const count = parseQevalInt(await qeval('GetCircleCount()'));
-  if (count === 0) return [];
-  const idsRaw = parseQevalString(await qeval('GetCircleIDs()'));
-  const ids = idsRaw
-    .split(',')
-    .map((s) => parseInt(s.trim(), 10))
-    .filter((n) => Number.isFinite(n));
-  const circles: LiveCircle[] = [];
-  for (const id of ids) {
-    const summary = parseCircleSummary(parseQevalString(await qeval(`GetCircleSummary(${id})`)));
-    const membersRaw = parseQevalString(await qeval(`GetCircleMembers(${id})`));
-    const flagsRaw = parseQevalString(await qeval(`GetCircleContributed(${id})`));
-    summary.members = membersRaw ? membersRaw.split(',').filter(Boolean) : [];
-    summary.contributed = flagsRaw ? flagsRaw.split(',').map((s) => s.trim() === '1') : [];
-    circles.push(summary);
+  try {
+    const raw = parseQevalString(await qeval('GetCirclesJSON()'));
+    const parsed = JSON.parse(raw) as Array<{
+      id: number; name: string; creator: string; contributionUgnot: number; members: string[];
+      contributed: boolean[]; maxMembers: number; depositUgnot: number; roundDays: number;
+      roundPotUgnot: number; round: number; nextRecipient: string; state: string;
+      roundDeadlineUnix: number; totalPaidOutUgnot: number;
+    }>;
+    return parsed.map((c) => ({
+      id: c.id,
+      name: c.name,
+      creator: c.creator,
+      contributionUgnot: c.contributionUgnot,
+      memberCount: c.members.length,
+      maxMembers: c.maxMembers,
+      roundPotUgnot: c.roundPotUgnot,
+      round: c.round,
+      nextRecipient: c.nextRecipient,
+      state: STATE_BY_NAME[c.state] ?? CircleStateForming,
+      depositUgnot: c.depositUgnot,
+      roundDeadlineUnix: c.roundDeadlineUnix,
+      members: c.members,
+      contributed: c.contributed
+    }));
+  } catch {
+    // Fallback for older deployments without JSON views.
+    const count = parseQevalInt(await qeval('GetCircleCount()'));
+    if (count === 0) return [];
+    const idsRaw = parseQevalString(await qeval('GetCircleIDs()'));
+    const ids = idsRaw.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isFinite(n));
+    const circles: LiveCircle[] = [];
+    for (const id of ids) {
+      const summary = parseCircleSummary(parseQevalString(await qeval(`GetCircleSummary(${id})`)));
+      const membersRaw = parseQevalString(await qeval(`GetCircleMembers(${id})`));
+      const flagsRaw = parseQevalString(await qeval(`GetCircleContributed(${id})`));
+      summary.members = membersRaw ? membersRaw.split(',').filter(Boolean) : [];
+      summary.contributed = flagsRaw ? flagsRaw.split(',').map((s) => s.trim() === '1') : [];
+      circles.push(summary);
+    }
+    return circles;
   }
-  return circles;
+}
+
+export interface ChainStats {
+  total: number;
+  forming: number;
+  active: number;
+  completed: number;
+  cancelled: number;
+  totalPaidOutUgnot: number;
+}
+
+export async function fetchStats(): Promise<ChainStats> {
+  const raw = parseQevalString(await qeval('GetStatsJSON()'));
+  return JSON.parse(raw) as ChainStats;
+}
+
+/** Maps raw realm/wallet errors to plain-language messages (details stay available collapsed). */
+export function humanTxError(raw: string): string {
+  const s = raw.toLowerCase();
+  if (s.includes('already contributed')) return 'You already paid this round.';
+  if (s.includes('not all members')) return 'Waiting for everyone to pay this round first.';
+  if (s.includes('already a member')) return 'You are already in this circle.';
+  if (s.includes('not forming')) return 'This circle has already started — joins are closed.';
+  if (s.includes('is full')) return 'This circle is full.';
+  if (s.includes('not active')) return 'This circle is not active right now.';
+  if (s.includes('not a member')) return 'You are not a member of this circle.';
+  if (s.includes('only the creator')) return 'Only the circle creator can do that.';
+  if (s.includes('deadline has not passed')) return 'The round deadline has not passed yet.';
+  if (s.includes('circle not found')) return 'Circle not found.';
+  if (s.includes('amount must equal') || s.includes('exactly the')) return 'The amount must match exactly — check the preview and try again.';
+  if (s.includes('only ugnot')) return 'Only GNOT payments are accepted here.';
+  if (s.includes('maxmembers') || s.includes('between 2 and 20')) return 'Circles need between 2 and 20 members.';
+  if (s.includes('rounddays') || s.includes('between 1 and 365')) return 'Round length must be 1–365 days.';
+  if (s.includes('rejected') || s.includes('cancelled') || s.includes('canceled')) return 'Nothing was sent — the transaction was rejected in Adena.';
+  if (s.includes('adena') && s.includes('not detected')) return 'Adena wallet not found. Install it from adena.app, then try again.';
+  if (s.includes('insufficient') || s.includes('balance')) return 'Not enough GNOT — fund your wallet from the faucet, then retry.';
+  return 'The transaction failed. Open details for the technical reason, or retry.';
 }
 
 export interface Reputation {

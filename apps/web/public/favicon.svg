@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .ink { fill: #171717; }
+    .ring { stroke: #171717; }
+    @media (prefers-color-scheme: dark) {
+      .ink { fill: #f8f7f3; }
+      .ring { stroke: #f8f7f3; }
+    }
+  </style>
+  <circle class="ring" cx="32" cy="32" r="19" fill="none" stroke-width="2.5" opacity="0.35"/>
+  <g class="ink">
+    <circle cx="51" cy="32" r="6"/>
+    <circle cx="41.5" cy="48.5" r="6" fill="#ff7a2f"/>
+    <circle cx="22.5" cy="48.5" r="6"/>
+    <circle cx="13" cy="32" r="6" fill="#ff7a2f"/>
+    <circle cx="22.5" cy="15.5" r="6"/>
+    <circle cx="41.5" cy="15.5" r="6" fill="#ff7a2f"/>
+  </g>
+  <circle cx="32" cy="32" r="8" fill="#ff7a2f"/>
+  <circle cx="29.5" cy="29.5" r="2.4" fill="#ffffff" opacity="0.85"/>
+</svg>

@@ -27,7 +27,7 @@ CI (`.github/workflows/ci.yml`) runs on push — check the Actions tab is green.
 Drag `apps/web` onto Netlify Drop (or import the repo in Vercel):
 - Build command: `npm run build` · Publish dir: `apps/web/dist` · Node 24
 - Env: `VITE_GNO_RPC=https://rpc.latest.testnets.gno.land:443`
-  `VITE_REALM_PATH=gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2`
+  `VITE_REALM_PATH=gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v3`
 Paste the URL into `submission/DORAHACKS_FORM.md` + README "Live links".
 
 ## 4. Record the demo video (15 min)
@@ -41,7 +41,7 @@ deployment URL loads, repo is public, video plays. Submit before **2026-12-18 01
 If you win: KYC by **2026-12-22**.
 
 ## Optional / later
-- Start demo circle #2 after the first judge joins (needs ≥2 members):
-  `gnokey maketx call -pkgpath gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2 -func StartCircle -args 2 -gas-fee 10000ugnot -gas-wanted 10000000 -chainid onyx-1 -remote https://rpc.latest.testnets.gno.land:443 <key>`
-  (or leave it Forming — judges can also create their own circles in the app.)
+- **Default-path evidence (after 2026-12-09 ~23:00 EAT):** demo circle #1 (v3) round-2 deadline passes (bob does not contribute); close it:
+  `gnokey maketx call -pkgpath gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v3 -func CloseRound -args 1 -gas-fee 10000ugnot -gas-wanted 10000000 -chainid onyx-1 -remote https://rpc.latest.testnets.gno.land:443 <your-funded-key>`
+  Then record the tx hash in `docs/dev/FINAL_CHECK.md` (the agent can also do this via gnomcp on request).
 - Mainnet deploy after the hackathon: same addpkg flow on `gnoland-1` with a funded mainnet key.

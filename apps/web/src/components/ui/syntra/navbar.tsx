@@ -9,6 +9,7 @@ import { EASE, NAV_LINKS } from './config'
 import { SyntraLeaves } from './core-parts'
 import { FlipLabel, HeroCopy, HeroFloor } from './hero-copy'
 import { CoreVisual } from './core-visual'
+import { UpatuMark } from '../upatu-mark'
 
 // ───── components/motionuikit/sections/syntra/hero.tsx ─────
 export const Hero = () => {
@@ -102,7 +103,7 @@ export const Navbar = () => {
             className='n3-frame mx-auto flex h-18 max-w-360 items-center justify-between lg:h-24'
           >
             <a href='#top' aria-label='Upatu Pool home' className='text-(color:--color-n3-ink) flex items-center gap-2.5'>
-              <SyntraMark className='size-9' />
+              <UpatuMark className='size-9 text-n3-ink' />
               <span className='text-[26px] font-medium tracking-[-0.04em]'>upatu pool</span>
             </a>
 

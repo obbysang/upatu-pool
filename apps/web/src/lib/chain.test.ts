@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCall, parseCircleSummary, parseQevalInt, parseQevalString, parseTxResult } from './chain';
+import { buildCall, humanTxError, parseCircleSummary, parseQevalInt, parseQevalString, parseTxResult } from './chain';
 
 describe('qeval parsing', () => {
   it('parses int results', () => {
@@ -60,5 +60,12 @@ describe('Adena call building', () => {
     expect(parseTxResult({ status: 'success', data: { hash: 'abc123' } })).toBe('abc123');
     expect(() => parseTxResult({ status: 'failure', message: 'rejected' })).toThrow(/rejected/);
     expect(() => parseTxResult({ status: 'success' })).toThrow(/no hash/i);
+  });
+  it('maps realm panics to human language', () => {
+    expect(humanTxError('upatu: already contributed this round')).toMatch(/already paid/i);
+    expect(humanTxError('upatu: not all members have contributed this round')).toMatch(/waiting/i);
+    expect(humanTxError('upatu: round deadline has not passed')).toMatch(/deadline/i);
+    expect(humanTxError('User rejected the request')).toMatch(/Nothing was sent/);
+    expect(humanTxError('something else entirely')).toMatch(/failed/i);
   });
 });

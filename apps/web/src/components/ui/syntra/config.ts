@@ -6,11 +6,11 @@ export const EASE = [0.22, 1, 0.36, 1] as const
 
 export const COPY = {
   eyebrow: 'Rotating savings circles, on-chain',
-  headline: ['Save together.', 'Get paid in turn.', 'Every payment'],
-  accentWord: 'verified.',
-  body: 'Create a circle, invite your members, and let a Gno realm hold the roster, contributions and payout queue — so everyone can verify every round.',
-  primaryCta: 'Start a circle',
-  secondaryCta: 'See how it works'
+  headline: ['Your chama,', 'without the trust', 'problem.'],
+  accentWord: '',
+  body: 'Members chip in, take turns, and let the code hold the notebook — deadlines, deposits and defaults enforced in public, no treasurer to trust.',
+  primaryCta: 'See a live circle',
+  secondaryCta: 'Start a circle'
 }
 
 export const NAV_LINKS = [
