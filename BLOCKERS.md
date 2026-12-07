@@ -1,13 +1,13 @@
 # Blockers
 
-## B1 — Chrome browse relay offline (non-blocking)
-Status at first check: `paired-offline`, relay up, extension reconnecting. Workaround used:
-webfetch for docs + in-app browser tools. Operator action: none needed unless live-browser
-verification is wanted — open Chrome with the browse extension enabled, then it can be retried.
+## B1 — Chrome browse relay (RESOLVED)
+Initially `paired-offline`; reconnected during the session (v0.3.1, Chrome on this computer).
+Used for docs/browser verification. No operator action needed.
 
-## B2 — Testnet deployment needs a funded key (in progress, agent-attempted)
-A fresh `gnokey` key can be generated locally (no operator secret needed for a *new* testnet key).
-Remaining steps that may block: faucet rate-limit / CAPTCHA at https://faucet.gno.land.
-Exact operator step if blocked: create/import key with `gnokey add upatu` (WSL), fund at the
-faucet, then run `scripts/deploy.ps1` — see submission/HANDOFF.md. Nothing is claimed
-"deployed" until the gnoweb link loads.
+## B2 — Testnet faucet requires a human CAPTCHA solve (ACTIVE, ~3 min human step)
+- Fresh testnet-only key created in WSL: `g1j47f345e824pd9w2veqnlfx45p37lqw2ln893z` (key name `upatu`).
+- Balance check on Onyx: empty (account not yet on chain).
+- https://faucet.gno.land is a reCAPTCHA-gated web app; agents must not solve CAPTCHAs or bypass them.
+- Exact operator step: HANDOFF.md step 1 (paste address, solve CAPTCHA, request drip), then step 2 (`scripts/deploy.ps1`).
+- Everything downstream is ready: realm tested, deploy script written, frontend defaults point at this realm path, indexer exits cleanly until deployment and succeeds after.
+- Nothing in the repo claims the realm is deployed until the gnoweb link loads.
