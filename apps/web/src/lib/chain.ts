@@ -120,8 +120,8 @@ export interface LiveCircle {
 export function parseCircleSummary(line: string): LiveCircle {
   const parts = line.split('|');
   if (parts.length < 12) throw new Error(`Malformed circle summary: ${line.slice(0, 80)}`);
-  const tail = parts.slice(-9); // creator..deadline after the name field(s)
-  const name = parts.slice(1, parts.length - 9).join('|');
+  const tail = parts.slice(-10); // creator..deadline after the name field(s)
+  const name = parts.slice(1, parts.length - 10).join('|');
   const [creator, contribution, members, maxMembers, pot, round, next, state, deposit, deadline] = [
     tail[0],
     Number(tail[1]),
@@ -132,7 +132,7 @@ export function parseCircleSummary(line: string): LiveCircle {
     tail[6],
     tail[7],
     Number(tail[8]),
-    Number(parts[parts.length - 1])
+    Number(tail[9])
   ];
   const stateMap: Record<string, number> = {
     Forming: CircleStateForming,

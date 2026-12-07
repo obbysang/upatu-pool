@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  realm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Gno toolchain
+        run: curl -fsSL https://raw.githubusercontent.com/gnolang/gno/master/misc/install.sh | sh
+      - name: Fetch GNOROOT stdlibs (release binary needs the tree)
+        run: |
+          git clone --depth 1 --branch v1.8.1 --filter=blob:none --sparse https://github.com/gnolang/gno "$HOME/gno181"
+          cd "$HOME/gno181"
+          git sparse-checkout set gnovm/stdlibs gnovm/tests/stdlibs
+          git sparse-checkout add examples/gno.land/p/nt/ufmt examples/gno.land/p/nt/testutils examples/gno.land/r/demo
+      - name: Format check
+        run: |
+          export PATH="$HOME/.gno/bin:$PATH"
+          export GNOROOT="$HOME/gno181"
+          gno fmt ./p/... ./r/...
+          git diff --exit-code -- p r
+      - name: Lint
+        run: |
+          export PATH="$HOME/.gno/bin:$PATH"
+          export GNOROOT="$HOME/gno181"
+          gno lint ./p/... ./r/...
+      - name: Test
+        run: |
+          export PATH="$HOME/.gno/bin:$PATH"
+          export GNOROOT="$HOME/gno181"
+          gno test ./p/rosca ./r/upatu -v
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+  indexer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m py_compile tools/indexer.py tools/test_indexer.py
+      - run: python tools/test_indexer.py -v
