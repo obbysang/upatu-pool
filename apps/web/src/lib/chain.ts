@@ -319,6 +319,8 @@ export async function callViaAdena(caller: string, call: CallParams): Promise<st
   return parseTxResult(res);
 }
 
-export function gnoscanTxUrl(hash: string): string {
-  return `https://gnoscan.io/tx/${hash}`;
+/** Tx hashes are shown as text; the link goes to the realm page (verified live).
+ *  GnoScan's /tx route does not resolve Onyx txs server-side, so we don't deep-link it. */
+export function gnoscanTxUrl(_hash: string): string {
+  return `https://latest.testnets.gno.land/r/${realmPath().replace('gno.land/r/', '')}`;
 }

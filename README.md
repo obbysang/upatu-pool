@@ -1,179 +1,138 @@
-# Upatu Pool — rotating savings circles on Gno.land
+# Upatu Pool
+
+![License](https://img.shields.io/badge/license-MIT-blue) ![Testnet](https://img.shields.io/badge/testnet-onyx--1-orange) ![Gno](https://img.shields.io/badge/gno-0.9-purple)
 
 **Save together. Get paid in turn. Every payment in public.**
 
-Upatu Pool puts a chama (a rotating savings group, used by millions of people across East
-Africa) into a Gno realm. The roster, who has paid this round, and who gets paid next are
-public realm state that anyone can verify — instead of living in one treasurer's notebook
-or a WhatsApp thread.
-
-> Independent builders' project for the Gnome Tavern hackathon. Not official Gno.land
-> branding and not endorsed by GnoLand (BVI) Limited.
+Rotating savings circles (chamas) on Gno.land: the roster, contributions, round deadlines and payout queue live in a realm anyone can verify — and every member builds a portable on-chain savings reputation.
 
 ## Live links
 
-- **Realm (Onyx testnet):** https://latest.testnets.gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu
-  *(deployment pending testnet faucet funding for the key below — see "Deploying" and `BLOCKERS.md`; the realm passes `gno test` and runs unchanged on a local `gnodev` chain)*
-- **Frontend:** static build in `apps/web/dist` (React + TypeScript + Tailwind). Demo mode is
-  labelled in the UI; chain reads go to the Onyx RPC (`vm/qrender`).
-- **Demo video:** see `submission/VIDEO_SHOTLIST.md` (recording script; operator records — link to be added here)
+- **App:** frontend build in `apps/web/dist` — public URL pending operator deploy (see `docs/dev/HANDOFF.md`); locally via `npm run preview`
+- **Realm (gnoweb):** https://latest.testnets.gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2
+- **Pure package:** https://latest.testnets.gno.land/p/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/rosca
+- **Demo video:** pending operator recording — script in `submission/VIDEO_SCRIPT.md`
+- **Chain:** Onyx testnet (`onyx-1`), RPC `https://rpc.latest.testnets.gno.land:443`
+
+> Independent builders' project for the Gnome Tavern hackathon. Not official Gno.land branding and not endorsed by GnoLand (BVI) Limited.
+
+![Exploded hero](submission/syntra-exploded.jpeg)
+
+_The live app's hero: hover/tap the core to explode it into the five stages of a round._
+
+## What a chama is
+
+A chama (rotating savings and credit association, ROSCA) is a savings group where members chip in the same amount each round and take turns receiving the whole pot — standardized savings groups alone reached two million people in Africa (CARE), and Brazil's consórcio system reported over five million active users in 2015 (Banco Central do Brasil). The social rules are simple and trusted; the record-keeping usually isn't — one treasurer's notebook decides who paid. Upatu Pool moves exactly that record on-chain: roster, payments, deadlines and payout order become public realm state, defaulters are flagged with forfeited deposits, and honest savers accumulate a reputation no bank ever gave them.
+
+## Try it in 2 minutes
+
+1. Install [Adena](https://adena.app) and switch it to the **Onyx testnet** (`onyx-1`).
+2. Fund it from the [faucet](https://faucet.gno.land) (paste your `g1…` address).
+3. Open the [realm on gnoweb](https://latest.testnets.gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2) and join **Circle #2 "Open Demo Circle — join us"** (100 ugnot deposit, 1 GNOT/round) — or open the frontend and use the same circle from there. No wallet? The app's **Sandbox** mode rehearses the identical rules locally.
 
 ## How it works
 
-A circle has a fixed contribution (in ugnot, e.g. 1 GNOT = 1,000,000 ugnot) and a max seat
-count. Members contribute once per round; when **every** member has paid, anyone can trigger
-`Payout()`, which sends the whole pot to the next member in the queue (fixed by the realm —
-the caller cannot redirect it) and advances the round.
-
-```
-CreateCircle(name, contributionUgnot, maxMembers)  -> creator is member #1, first in queue
-JoinCircle(circleId)                               -> takes a free seat, appended to queue
-Contribute(circleId, amount)                       -> must send exactly the share in ugnot
-Payout(circleId)                                   -> only at 100% funded; pays next in queue
-Render(path) / GetCircleSummary(id)                -> gnoweb page + indexer-friendly views
+```mermaid
+flowchart LR
+  U[Member wallet<br/>Adena] -->|MsgCall + ugnot| R[Realm r/upatu/v2<br/>state, coins, events]
+  R -->|pure rules| P[Package p/rosca<br/>validation + payout math]
+  UI[React app] -->|Adena DoContract| U
+  UI -->|vm/qeval reads| RPC[Onyx RPC]
+  RPC --> R
+  IDX[Python indexer] -->|vm/qeval + qrender| RPC
+  GW[gnoweb Render + txlinks] --> R
 ```
 
-Every mutation emits a chain event (`CircleCreated`, `MemberJoined`, `Contribution`,
-`Payout`). Money movement uses the documented banker APIs only:
-`OriginSend()` is checked on contribution and `BankerTypeRealmSend` performs the payout.
+Lifecycle: **Forming → Active → Completed** (+ Cancelled while forming). A circle auto-starts when full, or earlier via `StartCircle` (creator, ≥2 members). Joins close once Active. Each round has a deadline: pay in full and `Payout` releases the pot to the next member in join order; miss the deadline and anyone can `CloseRound` — defaulters are flagged, their deposits forfeit to the recipient, and the collected pot still pays out. Deposits (optional, set at creation) refund on completion or cancellation. Per-address reputation (paid-on-time / defaults / completed) accumulates across all circles in `avl.Tree` storage.
 
-## Repository map
+## Realm API
 
-| Path | What |
-|---|---|
-| `realm/` | The Gno realm: `upatu.gno` (logic), `render.gno` (gnoweb Markdown), `upatu_test.gno`, `gnomod.toml` |
-| `apps/web/` | React + TypeScript + Tailwind dApp (Vite). Local demo ledger mirrors the realm 1:1 and is labelled as demo; the "On-chain state" panel reads the live realm via RPC |
-| `tools/indexer.py` | Python (stdlib-only) indexer: exports all circles from the realm to `circles.json` for treasurers/auditors |
-| `scripts/` | `deploy.sh` / `deploy.ps1` (Onyx testnet `addpkg`), WSL dev helpers (`wsl-*.sh`) |
-| `submission/` | Pitch script, deck, video shot list, submission-form answers, judge Q&A |
+| Function | Args | Send | Effect |
+|---|---|---|---|
+| `CreateCircle` | `name, contribution, maxMembers, deposit, roundDays` | deposit ugnot | New circle (Forming); creator is member #1 |
+| `JoinCircle` | `circleID` | deposit ugnot | Join a forming circle; auto-starts when full |
+| `StartCircle` | `circleID` | — | Creator starts early (≥2 members) |
+| `CancelCircle` | `circleID` | — | Creator cancels a forming circle; deposits refunded |
+| `Contribute` | `circleID, amount` | exactly contribution ugnot | Pays this round's share; on-time reputation +1 |
+| `Payout` | `circleID` | — | All paid → pot to next in queue; completes circle at the end |
+| `CloseRound` | `circleID` | — | After deadline: flags defaulters, forfeits deposits, pays collected pot |
+| `GetCircleCount` / `GetCircleIDs` / `GetCircleSummary` / `GetCircleMembers` / `GetCircleContributed` / `GetReputation` | views | — | Machine-readable state for frontends/indexers |
 
-## Quick start (≤5 commands)
+Render routes: `""` home (stats, open/active circles, txlinks) · `circle/<id>` (members table, progress bar, deadline, action txlinks) · `user/<addr>` (reputation).
+
+### gnokey examples (live values)
 
 ```bash
-# 1. Realm tests (Linux/macOS or WSL; needs GNOROOT pointing at a gno checkout for stdlibs)
-cd realm && gno fmt ./... && gno lint ./... && gno test . -v
+PKG="gno.land/r/g1v9xnzjjturzv43mqzxk9k8vekztsz45kh06ve2/upatu/v2"
+RPC="https://rpc.latest.testnets.gno.land:443"
 
-# 2. Local chain + gnoweb at http://localhost:8888
-gnodev .
+gnokey query vm/qrender -data "$PKG:" -remote "$RPC"
+gnokey query vm/qeval -data "$PKG.GetCircleSummary(1)" -remote "$RPC"
 
-# 3. Frontend (demo path works with no wallet)
-cd ../apps/web && npm install && npm run build   # or: npm run dev
+gnokey maketx call -pkgpath "$PKG" -func CreateCircle \
+  -args "Nakuru Market Women 03" -args 1000000 -args 6 -args 100 -args 7 \
+  -send 100ugnot -gas-fee 10000ugnot -gas-wanted 10000000 \
+  -chainid onyx-1 -remote "$RPC" <your-key>
 
-# 4. Indexer (needs the realm deployed; errors cleanly until then)
+gnokey maketx call -pkgpath "$PKG" -func Contribute -args 2 -args 1000000 \
+  -send 1000000ugnot -gas-fee 10000ugnot -gas-wanted 10000000 \
+  -chainid onyx-1 -remote "$RPC" <your-key>
+```
+
+## Run locally
+
+```bash
+# Toolchain (Linux/macOS or WSL Ubuntu on Windows)
+curl -fsSL https://raw.githubusercontent.com/gnolang/gno/master/misc/install.sh | sh
+export PATH="$HOME/.gno/bin:$PATH"
+export GNOROOT="$HOME/gno181"   # a gno checkout with stdlibs (see scripts in docs/dev history)
+
+# Realm + package tests, lint, format
+gno fmt ./p/... ./r/... && gno lint ./p/... ./r/... && gno test ./p/rosca ./r/upatu -v
+
+# Local chain + gnoweb (http://localhost:8888)
+bash scripts/dev.sh
+
+# Frontend (live mode reads the deployed realm; sandbox needs no wallet)
+cd apps/web && npm ci && npm run build && npm test
+
+# Indexer (exports live circles to circles.json)
 python tools/indexer.py
 ```
 
-On Windows, run the Gno commands inside WSL Ubuntu (the toolchain installer supports
-Windows via WSL): `wsl -d Ubuntu -- bash /mnt/c/Users/Dravel/Music/upatu-pool/scripts/wsl-realm-test.sh`
-— adjust the path to your clone. The helper scripts in `scripts/wsl-*.sh` document every
-WSL workaround used during development (including the release-binary `GNOROOT` quirk).
+## Deploy your own
 
-## Deploying to the Onyx testnet (chain-id `onyx-1`)
+1. `gnokey add <your-key>` — save the mnemonic yourself, offline. Never commit it.
+2. Fund ≥ 2 GNOT from https://faucet.gno.land (package ~10 KB storage deposit + calls).
+3. Set `module` in `p/rosca/gnomod.toml` and `r/upatu/gnomod.toml` to your address (`gno.land/p/<addr>/rosca`, `gno.land/r/<addr>/upatu/v2` — versioned subpaths are the upgrade path; deployed realms are immutable) and update the rosca import in `r/upatu/*.gno`.
+4. Deploy **package first, then realm** (the realm imports it):
+   `bash scripts/deploy.sh` (deploys both), or literal `gnokey maketx addpkg` for each path.
+5. Frontend: set `VITE_GNO_RPC` / `VITE_REALM_PATH`, `npm run build`, host `apps/web/dist` on any static HTTPS host.
 
-Current testnet facts (docs.gno.land/resources/gnoland-networks): Onyx, chain-id
-`onyx-1`, RPC `https://rpc.latest.testnets.gno.land:443`, gnoweb
-`https://latest.testnets.gno.land` (canonical host `onyx.testnets.gno.land`), faucet
-https://faucet.gno.land.
+## Design decisions & limitations (honest)
 
-1. Install the toolchain (Linux/macOS or WSL Ubuntu on Windows):
-   `curl -fsSL https://raw.githubusercontent.com/gnolang/gno/master/misc/install.sh | sh`
-   then `export PATH="$HOME/.gno/bin:$PATH"`.
-2. Create **your own** key — never commit its mnemonic or password:
-   `gnokey add <keyname>` (save the 24-word mnemonic yourself, offline).
-   Fund it at https://faucet.gno.land (paste the `g1…` address from `gnokey list`).
-   You need ≥ 2 GNOT (2,000,000 ugnot): the ~10 KB package locks ~100 ugnot/byte of
-   storage deposit at deploy, plus gas for the smoke-test calls below.
-3. Point the module at your address: set `module` in `realm/gnomod.toml` to
-   `gno.land/r/<your-addr>/upatu` (and update `DEFAULT_REALM_PATH` in
-   `apps/web/src/lib/chain.ts` to match).
-4. Deploy (or run `scripts/deploy.ps1` / `bash scripts/deploy.sh`, which do the same):
+- **Live by default, sandbox labelled.** The app transacts via Adena against the deployed realm; the localStorage sandbox is a labelled rehearsal fallback only.
+- **Deposits are simple.** Optional per-circle deposit, refunded on completion/cancel, forfeited to the recipient on default. No partial forfeits, no interest.
+- **Deadlines use block time** (`time.Now()` unix). Late contributions still count toward the pot but not as "on time" reputation.
+- **No oracle, no M-Pesa bridge, no yield.** Pure ugnot ROSCA mechanics; Swahili/English toggle covers core UI strings only.
+- **Crowd-tested failure mode:** calling panicking crossing functions from `gno test` is unrecoverable in the harness, so guard rules live in the pure `rosca` package with table-driven tests and realm tests pin the happy paths + predicates (documented in the test file).
+- On Onyx, new packages sit **parked** until the chain approver enables them (~minutes); reads/calls report not-found meanwhile.
 
-   ```bash
-   cd realm
-   gnokey maketx addpkg \
-     -pkgpath "gno.land/r/<your-addr>/upatu" \
-     -pkgdir . \
-     -gas-fee 5000ugnot -gas-wanted 5000000 \
-     -chainid onyx-1 -remote https://rpc.latest.testnets.gno.land:443 \
-     <keyname>
-   ```
+Smoke-test evidence on Onyx (heights 1696545–1696552): CreateCircle → JoinCircle → Contribute ×2 → Payout on circle #1, plus demo circle #2 created for judges to join.
 
-5. Verify and call it (wait a few seconds after `addpkg` for the package to enable):
+## Roadmap
 
-   ```bash
-   PKG="gno.land/r/<your-addr>/upatu"
-   RPC="-remote https://rpc.latest.testnets.gno.land:443"
+Mainnet deployment, Adena session approvals, circle close-out voting, CSV treasurer exports, more languages, and the first real market-women's circle in Nakuru.
 
-   # Read state (gnoweb page is https://latest.testnets.gno.land/r/<your-addr>/upatu)
-   gnokey query vm/qrender -data "$PKG:" $RPC
+## Credits
 
-   # Create a circle: name, contribution in ugnot, max members
-   gnokey maketx call -pkgpath "$PKG" -func CreateCircle \
-     -args "Nakuru Market Women 03" -args 1000000 -args 6 \
-     -gas-fee 5000ugnot -gas-wanted 5000000 -chainid onyx-1 $RPC <keyname>
-
-   # Join circle #1 (second member)
-   gnokey maketx call -pkgpath "$PKG" -func JoinCircle -args 1 \
-     -gas-fee 5000ugnot -gas-wanted 5000000 -chainid onyx-1 $RPC <keyname2>
-
-   # Contribute circle #1's share — must attach exactly the contribution
-   gnokey maketx call -pkgpath "$PKG" -func Contribute \
-     -args 1 -args 1000000 -send 1000000ugnot \
-     -gas-fee 5000ugnot -gas-wanted 5000000 -chainid onyx-1 $RPC <keyname>
-
-   # Payout circle #1 (only works once every member has contributed)
-   gnokey maketx call -pkgpath "$PKG" -func Payout -args 1 \
-     -gas-fee 5000ugnot -gas-wanted 5000000 -chainid onyx-1 $RPC <keyname>
-
-   # Machine-readable view for tools/indexers
-   gnokey query vm/qeval -data "$PKG.GetCircleSummary(1)" $RPC
-   ```
-
-   The same calls are available via Adena on the realm page's **Actions** tab.
-
-## Architecture
-
-**On-chain (source of truth):** the Gno realm — circle state, ugnot balances in the realm
-account, queue logic, events. **Off-chain:** the browser demo mirror (labelled local
-ledger, holds no funds and signs nothing), the read-only RPC panel, and the Python
-indexer. Nothing off-chain can move money or rewrite circle state.
-
-```mermaid
-flowchart LR
-  UI[React + TS dApp<br/>apps/web] -->|local demo ledger, labelled| LS[(localStorage)]
-  UI -->|vm/qrender read| RPC[Onyx testnet RPC<br/>rpc.latest.testnets.gno.land]
-  RPC --> R[Realm: gno.land/r/&lt;addr&gt;/upatu<br/>Create / Join / Contribute / Payout]
-  GNK[gnokey or Adena<br/>member wallet] -->|MsgCall + ugnot| R
-  IDX[Python indexer<br/>tools/indexer.py] -->|qeval / qrender| RPC
-  IDX --> OUT[(circles.json)]
-```
-
-## Design notes & honesty
-
-- **Demo vs live is explicit in the UI.** The browser demo uses clearly labelled demo
-  personas and a local ledger that mirrors the realm's state machine. It never claims to be
-  chain state; the chain panel shows exactly what the RPC returns (including failure before
-  deployment).
-- Two real bugs were caught by `gno test` during development and are documented in-code:
-  `unsafe.PreviousRealm()` must be called directly in crossing functions (not behind a
-  same-realm helper), and `testing.SetRealm` is frame-local in tests.
-- Frontend styling follows modern dashboard patterns (the team reviewed shuffle.dev's
-  component library for layout inspiration); all code and assets in this repo are original.
-
-## What's next
-
-- Adena wallet write-path in the dApp (sign Contribute/Payout on-chain from the UI)
-- Circle close-out, per-circle pages, CSV export in the indexer
-- Mainnet deployment + first real circles (the retention plan: monthly rounds = recurring
-  on-chain activity by construction)
-
-## Team & credits
-
-Built by **Obed Kimeli Sang** (Lead Software Engineer, Nairobi) with autonomous-agent
-assistance; all design decisions are logged in `DECISIONS.md`. Gno stdlib patterns follow
-the official docs (minisocial tutorial, stdlib reference). Third-party dependencies are
-MIT-licensed (React, Vite, Tailwind CSS).
+- **Syntra hero component:** geometry, CSS and motion copied from the motionuikit "Syntra" component supplied by the operator — **license confirmation pending** (see `docs/dev/HANDOFF.md` P0-3 blocker; repo must not go public until resolved or the hero is reworked).
+- Gno stdlib patterns follow the official docs (minisocial tutorial, stdlib reference, avl/txlink packages). Frontend libraries are MIT (React, Vite, Tailwind CSS, Motion, lucide-react).
 
 ## License
 
 MIT — see `LICENSE`.
+
+## Author
+
+Obed Kimeli Sang (Lead Software Engineer, Nairobi), with autonomous-agent assistance. Design decisions and audit history live in `docs/dev/`.

@@ -413,7 +413,7 @@ export default function App() {
               <p className='mt-3 text-sm'>
                 Tx:{' '}
                 <a className='font-medium text-n3-accent-dark underline' href={gnoscanTxUrl(txHash)} target='_blank' rel='noreferrer'>
-                  {txHash.slice(0, 16)}… on GnoScan ↗
+                  {txHash.slice(0, 16)}… — view realm on gnoweb ↗
                 </a>
               </p>
             )}
