@@ -1,11 +1,22 @@
 @import "tailwindcss";
 
+/* Design tokens live here (Tailwind v4 theme). Components use Tailwind
+   palette classes only — no hard-coded hex in components. */
+@theme {
+  /* TODO(font): the reference's `font-heading` family name was not provided
+     (no tailwind.config / font files in repo). System sans is the temporary
+     placeholder allowed by the redesign spec §3 — replace --font-heading and
+     --font-sans with the operator-supplied font names. See REDESIGN_PLAN.md. */
+  --font-heading: ui-sans-system, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: ui-sans-system, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
 html {
   scroll-behavior: smooth;
 }
 
 body {
-  background: #070807;
-  color: #ffffff;
-  font-family: ui-sans-system, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: #ffffff;
+  color: #111827;
+  font-family: var(--font-sans);
 }
