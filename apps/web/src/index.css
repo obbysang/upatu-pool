@@ -1,17 +1,11 @@
 @import "tailwindcss";
 
-@theme {
-  --color-cream: #faf6ef;
-  --color-ink: #1a1512;
-  --color-ember: #ea580c;
-}
-
 html {
   scroll-behavior: smooth;
 }
 
 body {
-  background: var(--color-cream);
-  color: var(--color-ink);
+  background: #070807;
+  color: #ffffff;
   font-family: ui-sans-system, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
